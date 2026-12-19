@@ -319,10 +319,12 @@ function drawDialogue(g,DX,DY,T){
   if(ent){DX=Math.round(ent.x-camX);DY=Math.round(ent.y-camY)-(ent.talkH||0);const ex=ent.x-camX,ey=ent.y-camY-10;
     if(ex<4||ex>VW-4||ey<10||ey>VH-4){const dl=ex,dr=VW-ex,du=ey,dd=VH-ey,m=Math.min(dl<0?-1e9:1e9,0);off=ex<4?'l':ex>VW-4?'r':ey<10?'u':'d';
       if((off==='l'||off==='r')&&(ey<10||ey>VH-4)&&Math.min(Math.abs(ey<10?ey:ey-VH),99)>Math.min(Math.abs(ex<4?ex:ex-VW),99))off=ey<10?'u':'d'}}
-  const DK=voice?'#120c1e':'#1e1630',CR=voice?'#b9a6e8':'#f3e3c7',FI=voice?'#100a1c':'#2a2140';
-  if(!L.wrap)L.wrap=wrapText(L.text,Math.min(VW-26,196));
+  const sky=!!(ent&&ent.sky);if(sky)off=null;
+  const DK=voice?'#120c1e':sky?'#0a160e':'#1e1630',CR=voice?'#b9a6e8':sky?'#bfe8b0':'#f3e3c7',FI=voice?'#100a1c':sky?'#13241a':'#2a2140';
+  if(!L.wrap)L.wrap=wrapText(L.text,Math.min(sky?ent.boxW()-12:VW-26,196));
   const lines=L.wrap,tw=Math.max(...lines.map(textW)),w=tw+12,h=5+lines.length*9;
   let bx=voice?Math.round(VW/2-w/2):clamp(Math.round(DX-w/2),3,VW-w-3),by=voice?24:clamp(DY-h-24,4,VH-h-4);
+  if(sky){by=ent.boxY(h);bx=ent.side()?DX+76:clamp(Math.round(DX-w/2),3,VW-w-3)}
   if(off){const ex=ent.x-camX,ey=ent.y-camY-14;bx=off==='l'?8:off==='r'?VW-w-8:clamp(Math.round(ex-w/2),6,VW-w-6);by=off==='u'?24:off==='d'?VH-h-24:clamp(Math.round(ey-h/2),24,VH-h-24)}
   g.fillStyle=DK;g.fillRect(bx+1,by-1,w-2,h+2);g.fillRect(bx-1,by+1,w+2,h-2);g.fillRect(bx,by,w,h);
   g.fillStyle=CR;g.fillRect(bx+1,by,w-2,h);g.fillRect(bx,by+1,w,h-2);
@@ -330,12 +332,20 @@ function drawDialogue(g,DX,DY,T){
   if(off){const ex=ent.x-camX,ey=ent.y-camY,cy=clamp(Math.round(ey),by+4,by+h-5),cx=clamp(Math.round(ex),bx+6,bx+w-7),bob=Math.floor(T*4)%2;g.fillStyle=CR;
     if(off==='l')for(let i=0;i<4;i++)g.fillRect(bx-3-i-bob,cy-3+i,1,7-2*i);if(off==='r')for(let i=0;i<4;i++)g.fillRect(bx+w+2+i+bob,cy-3+i,1,7-2*i);
     if(off==='u')for(let i=0;i<4;i++)g.fillRect(cx-3+i,by-3-i-bob,7-2*i,1);if(off==='d')for(let i=0;i<4;i++)g.fillRect(cx-3+i,by+h+2+i+bob,7-2*i,1)}
+  else if(sky&&ent.side()){const tx=bx,ty=by+Math.min(8,h-6);   /* the tail points left, at a speaker in the sky */
+    g.fillStyle=DK;for(let i=0;i<4;i++)g.fillRect(tx-i,ty-4+i,1,9-2*i);g.fillRect(tx-4,ty,1,1);
+    g.fillStyle=CR;for(let i=0;i<4;i++)g.fillRect(tx-i,ty-3+i,1,7-2*i);
+    g.fillStyle=FI;for(let i=0;i<3;i++)g.fillRect(tx+1-i,ty-2+i,1,5-2*i)}
+  else if(sky){const tx=clamp(DX,bx+6,bx+w-7),ty=by;   /* the tail points up at a speaker in the sky */
+    g.fillStyle=DK;for(let i=0;i<4;i++)g.fillRect(tx-4+i,ty-i,9-2*i,1);g.fillRect(tx,ty-4,1,1);
+    g.fillStyle=CR;for(let i=0;i<4;i++)g.fillRect(tx-3+i,ty-i,7-2*i,1);
+    g.fillStyle=FI;for(let i=0;i<3;i++)g.fillRect(tx-2+i,ty-i,5-2*i,1)}
   else if(!voice){const tx=clamp(DX,bx+6,bx+w-7),ty=by+h-1;
     g.fillStyle=DK;for(let i=0;i<4;i++)g.fillRect(tx-4+i,ty+i,9-2*i,1);g.fillRect(tx,ty+4,1,1);
     g.fillStyle=CR;for(let i=0;i<4;i++)g.fillRect(tx-3+i,ty+i,7-2*i,1);
     g.fillStyle=FI;for(let i=0;i<3;i++)g.fillRect(tx-2+i,ty+i,5-2*i,1)}
   let left=n,ly=by+3;
-  for(const ln of lines){if(left<=0)break;const s=ln.slice(0,left);drawText(g,s,bx+6,ly+1,'#0e0a18');drawText(g,s,bx+5,ly,voice?'#e6dcff':'#fff8ea');left-=ln.length+1;ly+=9}
+  for(const ln of lines){if(left<=0)break;const s=ln.slice(0,left);drawText(g,s,bx+6,ly+1,'#0e0a18');drawText(g,s,bx+5,ly,voice?'#e6dcff':sky?'#eefce6':'#fff8ea');left-=ln.length+1;ly+=9}
   if(L.lt>=L.typed&&Math.floor(T*3)%2){g.fillStyle=CR;g.fillRect(bx+w-6,by+h-4,3,1);g.fillRect(bx+w-5,by+h-3,1,1)}
 }
 
@@ -4094,6 +4104,8 @@ RG.back=(g,T)=>{const k=rgK(),hz=Math.round(VH*0.62-22),mk2=rgMk(k);
       g.globalAlpha=Math.pow(ret,0.8);const w=1-ret;if(w<0.02)g.drawImage(rgScratch,0,0,VW,L.h,0,y0,VW,L.h);
       else for(let r=0;r<L.h;r+=2){const off=Math.round(Math.sin(r*0.33+T*5+i*1.7)*w*9);g.drawImage(rgScratch,0,r,VW,2,off,y0+r,VW,2)}g.globalAlpha=1});
     g.globalAlpha=Math.pow(ret,0.8);g.fillStyle=RGC(L_NIGHT[3]);g.fillRect(0,hz-4+73,VW,VH);g.globalAlpha=1}
+  /* the Wild Spirit, once Porridge has crossed */
+  rgSpirit(g,T,hz);
   /* sparks */
   g.globalCompositeOperation='lighter';for(let i=RGPART.length-1;i>=0;i--){const p=RGPART[i];p.t+=1/60;if(p.t>p.l){RGPART.splice(i,1);continue}p.x+=p.vx/60;p.y+=p.vy/60;
     const a=(1-p.t/p.l)*Math.min(1,p.t*4)*(0.6+0.4*Math.sin(p.t*18+p.x));g.fillStyle=RGA(p.c,a);g.fillRect(Math.round(p.x),Math.round(p.y),1,1);g.fillStyle=RGA(p.c,a*0.25);g.fillRect(Math.round(p.x),Math.round(p.y)+1,1,2)}
@@ -4160,6 +4172,112 @@ RG.update=dt=>{if(RG.wh&&RG.wh.box){RG.wh.box.t+=dt;if(RG.wh.box.t>4)RG.wh.box=n
       {f:()=>{rgBeat.kick=rgBeat.t;sfx('darkcast');shake=0.15},w:1.3,lock:true},
       {f:()=>{rgBeat.end=rgBeat.t;setMode('stand',2)},w:0}])}};
 const rgBeatDis=()=>{if(!rgBeat)return 0;const b=rgBeat;if(b.end)return 0.22*clamp((rgK()-(K_SET-0.04))/0.04,0,1);if(b.kick!==undefined)return Math.min(0.22,0.06+(b.t-b.kick)*0.2);return Math.min(0.06,b.t*0.01)};
+/* ==== the Wild Spirit, first seen: a sage in a green cloak with the body of a wolf, lion, dog and cat, floating in the night sky
+   over the panorama at the end of the crystal bridge, arms crossed. His idle is just breathing. ==== */
+const RG_SPIRIT_TALK=[
+  {say:'[Porridge: placeholder, gasping up at the giant figure in the sky]'},
+  {who:'WS',say:'[Wild Spirit: placeholder, first words to Porridge]'},
+  {who:'WS',say:'[Wild Spirit: placeholder, a second line]'},
+  {who:'WS',say:'[Wild Spirit: placeholder, a last line before the Meadows of Memory]'},
+  {say:'[Porridge: placeholder reply]'}];
+const WS_CW=140,WS_CH=118,WS_X=150;          /* sprite canvas size; WS_X = where in the world he hangs (with parallax) */
+const WS={sky:true,on:false,grow:false,ap:0,sx:0,ty:0,hz:0,talkH:0,
+  get x(){return camX+WS.sx},get y(){return camY+WS.ty+50},
+  side(){return VW-(WS.sx+76)-6>=110},boxW(){return this.side()?VW-(WS.sx+76)-6:VW-26},boxY(h){return this.side()?clamp(WS.ty+46,4,VH-h-30):clamp(WS.hz+12,4,VH-h-30)}};
+const WS_CACHE=[];
+function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b,s=b>1?1:0;
+  const FUR='#b9ab8c',FURL='#d8ccae',FURD='#8a7a5e',MANE='#7c6440',MANEL='#a08456',MANED='#54422a',CREAM='#efe6cc',BEARD='#e4dcc4',BEARDD='#b4aa90',
+    C0='#122a18',C1='#1d4626',C2='#2a6034',C3='#3a7a42',C4='#56985a',ROBE='#3e3c26',ROBED='#2a2818',GOLD='#c9a24a',GOLDL='#ecd07a',GOLDD='#8a6a2a',EYE='#d4ffbe',NOSE='#221814',PINK='#9a6e62';
+  sprite(g,70,4,false,'#08100a',(R,E)=>{
+    const TR=(y0,y1,l0,r0,l1,r1,c)=>{for(let y=y0;y<=y1;y++){const t=y1>y0?(y-y0)/(y1-y0):0,l=Math.round(l0+(l1-l0)*t),r=Math.round(r0+(r1-r0)*t);R(l,y,r-l+1,1,c)}};
+    const ROWS=(y0,y1,fl,fr,c)=>{for(let y=y0;y<=y1;y++){const l=Math.round(fl(y)),r=Math.round(fr(y));if(r>=l)R(l,y,r-l+1,1,c)}};
+    /* a lion's tail curling up out of the cloak on his left */
+    for(let t=0;t<=1;t+=0.04){const q=1-t,x=Math.round(q*q*q*-38+3*q*q*t*-60+3*q*t*t*-62+t*t*t*-52),y=Math.round(q*q*q*90+3*q*q*t*90+3*q*t*t*72+t*t*t*64);E(x,y,2,2,FURD);R(x,y-2,1,1,FUR)}
+    E(-52,61,3,4,MANED);E(-52,60,2,2,MANE);R(-53,57,2,1,MANEL);
+    /* hood, behind the head */
+    E(0,22+u,20,19,C1);E(0,22+u,17,16,C0);
+    /* the cloak flaring below the waist to a wavy, ragged hem */
+    const hw=y=>32+30*Math.pow(clamp((y-70)/26,0,1),1.3),hem=x=>93+Math.round(2*Math.sin(x/5)+1.5*Math.sin(x/2.3));
+    ROWS(70,100,y=>-hw(y),y=>hw(y),C2);
+    g.globalCompositeOperation='destination-out';for(let x=-62;x<=62;x++){const h=hem(x);g.fillRect(70+x,4+h,1,20)}g.globalCompositeOperation='source-over';
+    for(let x=-60;x<=60;x+=3){const n=2+Math.floor(hash(x,7)*6);TR(hem(x),hem(x)+n,x,x+2,x+1,x+1,hash(x,9)<0.5?C1:C2)}
+    for(const fx of[-50,-38,-24,24,38,50])for(let y=72;y<=92;y++){const t=(y-72)/20,x=Math.round(fx*0.62+(fx-fx*0.62)*t);R(x,y,1,1,C1);if(fx>0)R(x+1,y,1,1,C3);else R(x-1,y,1,1,C0)}
+    for(let x=-60;x<=60;x++)R(x,hem(x)-2,1,1,GOLDD);for(let x=-56;x<58;x+=7)R(x,hem(x)-3,1,1,GOLD);
+    /* the robe beneath, showing down the open front */
+    ROWS(66,97,y=>-6-(y-66)*0.12,y=>6+(y-66)*0.12,ROBE);ROWS(66,97,y=>-2,y=>1,ROBED);
+    for(let y=66;y<=97;y++){R(Math.round(-7-(y-66)*0.12),y,1,1,GOLD);R(Math.round(7+(y-66)*0.12),y,1,1,GOLD)}
+    for(const y of[80,89]){R(0,y-2,1,1,GOLDL);R(-1,y-1,3,1,GOLD);R(-2,y,5,1,GOLD);R(-1,y+1,3,1,GOLD);R(0,y+2,1,1,GOLDL)}
+    /* broad shoulders and chest: these rise and widen as he breathes in */
+    ROWS(38+u,72,y=>-14-Math.min(32+s,(y-38-u)*3.2)+Math.max(0,y-52)*0.55,y=>14+Math.min(32+s,(y-38-u)*3.2)-Math.max(0,y-52)*0.55,C2);
+    E(-40-s,47+u,8,6,C3);E(40+s,47+u,8,6,C3);
+    /* upper arms in wide sleeves */
+    ROWS(46+u,72+u,y=>-47-s-Math.sin((y-46-u)/26*Math.PI)*3,y=>-33,C2);ROWS(46+u,72+u,y=>33,y=>47+s+Math.sin((y-46-u)/26*Math.PI)*3,C2);
+    for(let y=48;y<=72;y++){const o=Math.round(Math.sin((y-46)/26*Math.PI)*3);R(-47-s-o,y+u,2,1,C1);R(46+s+o,y+u,2,1,C3);R(-40,y+u,1,1,C1);R(40,y+u,1,1,C1)}
+    /* the mantle over his shoulders, with a collar of thick mane-fur */
+    ROWS(36+u,50+u,y=>-12-(y-36-u)*2.4,y=>12+(y-36-u)*2.4,C3);ROWS(37+u,42+u,y=>-10-(y-37-u)*2.2,y=>10+(y-37-u)*2.2,C4);
+    for(let x=-46;x<=46;x++){const yy=50+u+Math.round(Math.abs(Math.sin(x/4))*2);R(x-s*Math.sign(x),yy,1,1,GOLD);R(x-s*Math.sign(x),yy+1,1,1,C1)}
+    for(const x of[-22,22]){E(x,45+u,2,2,GOLD);E(x,45+u,1,1,C4);R(x-1,43+u,1,1,GOLDL)}
+    for(let x=-18;x<=18;x+=3)E(x,36+u+Math.round(Math.abs(x)*0.12),3,3,Math.abs(x)%2?MANE:MANED);
+    /* a long sage's beard: the pale ruff of his chin, banded in gold */
+    TR(30+u,64+u,-9,9,-2,2,BEARD);for(const[x,y0,y1]of[[-6,32,46],[-3,34,58],[1,33,62],[4,35,54],[7,32,42]])for(let y=y0;y<=y1;y++)if(Math.abs(x)<9-(y-30)*0.21)R(x+Math.round(Math.sin(y/5+x)*0.6),y+u,1,1,BEARDD);
+    R(-5,52+u,11,2,GOLD);R(-4,52+u,3,1,GOLDL);
+    /* arms crossed: the right forearm behind, rising to his left arm; the left in front, rising to his right */
+    const ARM=(x0,y0,x1,y1,t,c,hi,lo)=>{for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++){const y=Math.round(y0+(y1-y0)*(x-x0)/(x1-x0))+u;R(x,y,1,t,c);R(x,y,1,1,hi);R(x,y+t-1,1,1,lo)}};
+    ROWS(70+u,79+u,y=>30,y=>44-(y-70-u)*0.8,C2);for(const x of[34,38])for(let y=70;y<=77;y++)R(x,y+u,1,1,C1);
+    ARM(-36,54,40,71,9,C2,C3,C1);for(const x of[-20,-2,16])R(x,Math.round(54+17*(x+36)/76)+1+u,1,6,C1);
+    R(-38,53+u,3,10,GOLD);R(-36,53+u,1,10,GOLDD);
+    E(-43,57+u,5,4,FUR);E(-44,56+u,4,2,FURL);for(const y of[55,57,59])R(-48,y+u,1,1,CREAM);R(-45,58+u,1,2,FURD);R(-42,58+u,1,2,FURD);
+    ROWS(72+u,81+u,y=>-44+(y-72-u)*0.8,y=>-30,C3);for(const x of[-38,-34])for(let y=73;y<=79;y++)R(x,y+u,1,1,C1);
+    ARM(-40,73,36,56,10,C3,C4,C1);for(const x of[-22,-4,14])R(x,Math.round(73-17*(x+40)/76)+1+u,1,7,C2);
+    R(35,55+u,3,11,GOLD);R(37,55+u,1,11,GOLDD);
+    E(43,59+u,5,4,FUR);E(43,58+u,4,2,FURL);for(const y of[57,59,61])R(48,y+u,1,1,CREAM);R(41,60+u,1,2,FURD);R(44,60+u,1,2,FURD);
+    /* a lion's mane bursting out of the hood around the face */
+    E(0,23+u,15,14,MANE);
+    for(let a=0;a<TAU;a+=0.38){const x=Math.round(Math.cos(a)*15),y=Math.round(23+Math.sin(a)*14);E(x,y+u,2,2,Math.sin(a)>0.4?MANED:Math.cos(a)>0.3&&Math.sin(a)<0?MANEL:MANE)}
+    for(const[x,y]of[[-17,30],[-18,25],[17,30],[18,25],[-14,35],[14,35]])E(x,y+u,2,2,MANE);
+    /* the hood over his brow, its edges falling past the mane */
+    ROWS(3+u,11+u,y=>-9-(y-3-u)*1.2,y=>9+(y-3-u)*1.2,C2);R(-19,11+u,39,1,C3);R(-18,12+u,37,1,GOLDD);
+    ROWS(11+u,30+u,y=>-20-(y-11-u)*0.1,y=>-17,C2);ROWS(11+u,30+u,y=>17,y=>20+(y-11-u)*0.1,C2);R(-21,14+u,1,14,C1);R(21,14+u,1,14,C3);
+    /* tall wolf ears through the hood */
+    TR(-2+u,10+u,-13,-12,-14,-6,FURD);TR(2+u,9+u,-12,-12,-12,-9,PINK);
+    TR(-2+u,10+u,12,13,6,14,FURD);TR(2+u,9+u,12,12,9,12,PINK);
+    /* the face: a wolf's long muzzle, a lion's breadth, a dog's nose, a cat's eyes and whiskers */
+    E(0,21+u,10,10,FUR);E(-5,27+u,5,4,FURL);E(5,27+u,5,4,FURL);
+    R(-1,13+u,3,5,FURD);R(-4,14+u,1,3,FURD);R(4,14+u,1,3,FURD);
+    R(-9,17+u,4,1,FURD);R(-5,18+u,3,1,FURD);R(6,17+u,4,1,FURD);R(3,18+u,3,1,FURD);
+    R(-8,19+u,4,2,EYE);R(-6,19+u,1,2,'#0c1a10');R(-8,21+u,4,1,FURD);R(5,19+u,4,2,EYE);R(6,19+u,1,2,'#0c1a10');R(5,21+u,4,1,FURD);
+    ROWS(22+u,34+u,y=>-4-(y<28+u?0:(y-28-u)*0.3),y=>4+(y<28+u?0:(y-28-u)*0.3),CREAM);R(-1,22+u,3,4,FURL);
+    R(-2,24+u,5,2,NOSE);R(-1,26+u,3,1,NOSE);R(-1,24+u,1,1,'#5a4a40');
+    R(0,27+u,1,3,FURD);R(-4,30+u,4,1,FURD);R(1,30+u,4,1,FURD);R(-5,29+u,1,1,FURD);R(5,29+u,1,1,FURD);
+    R(-15,28+u,8,1,CREAM);R(-14,30+u,7,1,CREAM);R(8,28+u,8,1,CREAM);R(8,30+u,7,1,CREAM)});
+  /* moonlight catches his right side; his left falls into shadow */
+  const im=g.getImageData(0,0,WS_CW,WS_CH),D=im.data,O=(x,y)=>{if(x<0||x>=WS_CW||y<0)return true;const i=(y*WS_CW+x)*4;return D[i+3]===0||D[i]===8&&D[i+1]===16&&D[i+2]===10};
+  const lit=[],dim=[];for(let y=0;y<WS_CH;y++)for(let x=0;x<WS_CW;x++){if(O(x,y))continue;if(O(x+2,y)||O(x+1,y-1))lit.push(x,y);else if(O(x-2,y))dim.push(x,y)}
+  for(let k=0;k<lit.length;k+=2){const i=(lit[k+1]*WS_CW+lit[k])*4;D[i]+=(176-D[i])*0.35;D[i+1]+=(196-D[i+1])*0.35;D[i+2]+=(236-D[i+2])*0.35}
+  for(let k=0;k<dim.length;k+=2){const i=(dim[k+1]*WS_CW+dim[k])*4;D[i]*=0.72;D[i+1]*=0.72;D[i+2]*=0.8}
+  g.putImageData(im,0,0);
+  /* the hem dissolves into the night */
+  g.globalCompositeOperation='destination-out';const f=g.createLinearGradient(0,88,0,110);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,'rgba(0,0,0,1)');g.fillStyle=f;g.fillRect(0,88,WS_CW,WS_CH-88);
+  return c}
+function rgSpirit(g,T,hz){const ret=rgRet(rgK()),ap=RG.spiritMet&&!WS.on?1:WS.ap,a=ap*ret;if(a<=0)return;
+  const v=(1-Math.cos(T*TAU/4.2))/2,b=v<0.3?0:v<0.75?1:2;               /* one slow breath every 4.2 s */
+  const c=WS_CACHE[b]||(WS_CACHE[b]=wsPaint(b));
+  const sx=Math.round(VW/2+(WS_X-(camX+VW/2))*0.3),ty=Math.max(0,hz-84),x0=sx-70;WS.sx=sx;WS.ty=ty;WS.hz=hz;
+  g.globalCompositeOperation='lighter';const gl=g.createRadialGradient(sx,ty+46,0,sx,ty+46,74);gl.addColorStop(0,`rgba(110,210,130,${a*(0.13+0.04*v)})`);gl.addColorStop(1,'rgba(110,210,130,0)');g.fillStyle=gl;g.fillRect(sx-74,ty-28,148,148);g.globalCompositeOperation='source-over';
+  if(ap<1){g.globalAlpha=a;for(let r=0;r<WS_CH;r+=2){const off=Math.round(Math.sin(r*0.3+T*6)*(1-ap)*10);g.drawImage(c,0,r,WS_CW,2,x0+off,ty+r,WS_CW,2)}g.globalAlpha=1;
+    if(Math.random()<0.8)RGPART.push({x:sx+mr(-56,56),y:ty+mr(8,100),vy:-mr(6,16),vx:mr(-3,3),t:0,l:mr(0.8,1.5),c:[170,255,190]})}
+  else{g.globalAlpha=a;g.drawImage(c,x0,ty);g.globalAlpha=1}
+  /* his eyes glow */
+  g.globalCompositeOperation='lighter';for(const ex of[-6,7]){const X=sx+ex,Y=ty+24-b,e=g.createRadialGradient(X,Y,0,X,Y,5);e.addColorStop(0,`rgba(180,255,170,${a*0.55})`);e.addColorStop(1,'rgba(180,255,170,0)');g.fillStyle=e;g.fillRect(X-5,Y-5,10,10)}
+  g.globalCompositeOperation='source-over'}
+RG.spiritMet=false;
+function rgSpiritScene(){WS.on=true;WS.grow=false;WS.ap=0;
+  startScene([{f:()=>{dog.vx=dog.vy=0;dog.atk=null;setMode('stand',99);dog.face='left'},w:1.0,lock:true},
+    {f:()=>{WS.grow=true;sfx('quake');sfx('magic');shake=0.6},w:3.0,lock:true},
+    ...RG_SPIRIT_TALK.map(s=>s.who==='WS'?{...s,who:WS}:{...s}),
+    {f:()=>{RG.spiritMet=true;WS.on=false;setMode('stand',2)},w:0}])}
+{const up=RG.update;RG.update=dt=>{up(dt);if(WS.grow)WS.ap=Math.min(1,WS.ap+dt/2.6);
+  if(!RG.spiritMet&&!WS.on&&!intro.on&&!trans&&!dog.borji&&dog.x<RG_XE-56)rgSpiritScene()}}
 WORLD_W=768;WORLD_H=560;
 
 /* ============ DEBUG ROOM (temporary: set DEBUG=false or delete this block for release) ============ */
@@ -4989,6 +5107,7 @@ const PADS=[
   {label:'Wild Cliffs',col:'#6aa452',act:warp('wild',[340,1220],'left')},
   {label:'Wild Cliffs top',col:'#6aa452',act:warp('wild',[220,330],'up')},
   {label:'Sundown Ridge',col:'#e8a04a',act:warp('ridge',[RG_W-40,RG_PY],'left')},
+  {label:'Wild Spirit',col:'#6aa452',act:()=>{RG.beatDone=true;RG.spiritMet=false;WS.on=false;WS.ap=0;warp('ridge',[RG_XE+40,RG_PY],'left')()}},
   {label:'Title screen',col:'#f2d24a',act:()=>{if(hasSave())openTitle();else showBanner('No save yet')}},
   {label:'Clear save',col:'#f2d24a',act:()=>{clearSave();showBanner('Save cleared')}},
   {label:'God mode',col:'#ff5a5a',act:()=>{GOD=!GOD;if(GOD){dog.hp=dog.maxHp}showBanner('God mode '+(GOD?'on':'off'));sfx(GOD?'learn':'poof')}},
