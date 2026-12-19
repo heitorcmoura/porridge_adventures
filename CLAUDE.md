@@ -1,0 +1,65 @@
+# Porridge Adventures
+
+A pixel-art, Zelda-style action RPG about Porridge, a real white fluffy dog (she/her), made for close friends.
+Story theme: found family, "your family is where the people who love you are". The friends in the forest are
+manifestations of real friends. The antagonist is the Wild Spirit (the forest itself). The game ends with
+Porridge waking on her dog bed in the living room with her two dads.
+
+## Where it lives
+- GitHub: https://github.com/heitorcmoura/porridge_adventures (branch `main` is the master copy).
+- Work happens from the Claude desktop app and Claude on the owner's phone. Commit finished changes to `main`;
+  if a session works on another branch, merge it into `main` when the owner is happy.
+- GitHub Pages serves `main`, so pushing to `main` updates the playable link.
+
+## Files
+- `index.html` - the entire game: one HTML file with one big script. All art, maps, characters, sound
+  effects and dialogue are drawn or synthesized in code. There are no image files.
+- `music/` - background music (MP3). `music/README.txt` lists which file plays where. These are
+  placeholder tracks; replace a file with one of the same name to swap it.
+
+## Running it
+- Double-clicking `index.html` works, but music will not load from a `file://` page.
+- To hear music, serve the folder: `python -m http.server` then open http://localhost:8000
+  (or VS Code's Live Server).
+- `const DEBUG=true;` boots into the Debug Room (pads that warp to every area, god mode, double jump,
+  title screen, clear save, etc.). Set it to `false` for real play. Press 9 to return to the Debug Room.
+
+## Controls
+- Move: arrows / WASD. J = jump (Borji Jump; press again in midair for the double jump once learned).
+- K = swipe / talk / confirm. L = bark (Borji Bark once upgraded).
+- Touch buttons map to the same keys (.a -> K, .b -> L, .s -> J).
+
+## How the code is organized (search for these names)
+- `newMap('id')` creates a map. Each map can define: `solid(x,y)`, `pit(x,y)`, `face(x,y)` + `faceDrop`
+  (cliff faces you slide down), `level`, `surface`, `spawn`, `paths`, `exits`, `focus` (camera),
+  `back` (drawn behind the world), `post` (drawn over it), `update`, `talk`, `onEnter`, `name`.
+  Maps can have their own size (`W`/`H`); `useMap()` sets `WORLD_W`/`WORLD_H`.
+- Map ids: forest (start, "Whispering Wood"), river, cave (Gigi's Hollow), cave2, climb, cliff (Greg,
+  Waterfall Ledge), bluffs, crag, oak (Lone Oak, Bryn the owl), frost, hearth, ice (Icefloe River), den
+  (Keem's Treehouse), rivers (Snapjaw Shallows), outcrop (The Lookout), arena (Frozen Hollow, Loki boss),
+  wild (Wild Cliffs, double-jump climb), ridge (Sundown Ridge, sunset into memory), debug.
+- Scenes / dialogue: `startScene([...steps])`. A step can have `say`, `who` (speaker; omit for Porridge),
+  `f` (function to run), `w` (wait seconds), `lock` (can't be skipped).
+- Sound effects: `sfx('name')` - a synthesizer switch statement (`case 'bark'` etc.).
+- Music: `MUSIC` and `MAP_MUSIC` near "==== music ====". `musicTargets()` decides which track plays.
+- Saving: `saveGame()` / `loadGame()` (localStorage, autosaves on map change and every 8 s).
+  A title screen (Continue / New Game) appears only when a save exists and DEBUG is off.
+- Sprites: `sprite(g,x,y,flip,outline,fn(R,E),tint)`; always use whole-number coordinates or pixels blur.
+- Loki boss: `class LokiBoss`, `arMemory()` (the dads' memory scene), `arWin()` and `brynScene()`.
+- Sundown Ridge: `rgK()` is progress west (0 day .. 1 end). Phases: sunset (`K_SET`), dissolve,
+  aurora + crystal bridge (`RG_XB`..`RG_XE`), memories in the sky (`MEM_ART`, `rgMemories`), then the
+  illusion ends into a natural night (`K_RET`). The west end is blocked until the Meadows of Memory exists.
+
+## Still to build
+- The Meadows of Memory: the final area at night, reached from the west end of Sundown Ridge.
+- Wild Spirit final boss: huge sprite filling much of the screen, platforms around it; Porridge can only
+  hurt the head while powered up by random beef-liver pickups. Before the fight, the forest friends (Bryn,
+  Gigi, Greg, Keem, Loki) rally behind her.
+- Ending: Porridge wakes on her dog bed in the living room with her two dads.
+- Optional upgrades: charged bark, stronger swipe.
+- Before sharing: set DEBUG to false, then make a minified version.
+
+## Conventions
+- Keep everything in `index.html` (single self-contained page).
+- Keep the pixel-art look: no anti-aliasing, whole-pixel positions.
+- Placeholder dialogue is written as `[Name: placeholder ...]`; the owner writes the real lines.
