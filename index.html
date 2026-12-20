@@ -324,7 +324,7 @@ function drawDialogue(g,DX,DY,T){
   if(!L.wrap)L.wrap=wrapText(L.text,Math.min(sky?ent.boxW()-12:VW-26,196));
   const lines=L.wrap,tw=Math.max(...lines.map(textW)),w=tw+12,h=5+lines.length*9;
   let bx=voice?Math.round(VW/2-w/2):clamp(Math.round(DX-w/2),3,VW-w-3),by=voice?24:clamp(DY-h-24,4,VH-h-4);
-  if(sky){by=ent.boxY(h);bx=ent.side()?DX+76:clamp(Math.round(DX-w/2),3,VW-w-3)}
+  if(sky){by=ent.boxY(h);bx=ent.side()?DX+36:clamp(Math.round(DX-w/2),3,VW-w-3)}
   if(off){const ex=ent.x-camX,ey=ent.y-camY-14;bx=off==='l'?8:off==='r'?VW-w-8:clamp(Math.round(ex-w/2),6,VW-w-6);by=off==='u'?24:off==='d'?VH-h-24:clamp(Math.round(ey-h/2),24,VH-h-24)}
   g.fillStyle=DK;g.fillRect(bx+1,by-1,w-2,h+2);g.fillRect(bx-1,by+1,w+2,h-2);g.fillRect(bx,by,w,h);
   g.fillStyle=CR;g.fillRect(bx+1,by,w-2,h);g.fillRect(bx,by+1,w,h-2);
@@ -4183,7 +4183,7 @@ const RG_SPIRIT_TALK=[
 const WS_CW=150,WS_CH=122,WS_X=150;          /* sprite canvas size; WS_X = where in the world he hangs (with parallax) */
 const WS={sky:true,on:false,grow:false,ap:0,sx:0,ty:0,hz:0,talkH:0,
   get x(){return camX+WS.sx},get y(){return camY+WS.ty+50},
-  side(){return VW-(WS.sx+44)-6>=110},boxW(){return this.side()?VW-(WS.sx+44)-6:VW-26},boxY(h){return this.side()?clamp(WS.ty+30,4,VH-h-30):clamp(WS.hz+12,4,VH-h-30)}};
+  side(){return VW-(WS.sx+36)-6>=110},boxW(){return this.side()?VW-(WS.sx+36)-6:VW-26},boxY(h){return this.side()?clamp(WS.ty+30,4,VH-h-30):clamp(WS.hz+12,4,VH-h-30)}};
 const WS_CACHE=[];
 /* a tall, lean druid with a grey wolf's head, wrapped head to hem in a cloak of layered feathers */
 function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
@@ -4208,26 +4208,29 @@ function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
       for(let k=0;k<h;k++){const half=w/2*Math.min(1,(h-k)/(h*0.55))*(k===0?0.6:1),cx=x+lean*k,yy=y+k,l=Math.round(cx-half),r=Math.round(cx+half),q=Math.round(cx);
         const band=bar&&k%4===3;R(l,yy,r-l+1,1,band?p[0]:p[1]);if(r>q)R(q+1,yy,r-q,1,band?p[1]:dk?p[1]:p[2]);
         R(l,yy,1,1,p[0]);if(r-l>2&&!dk)R(r,yy,1,1,p[3]);if(k<h*0.75)R(q,yy,1,1,p[3]);if(k===h-1)R(q,yy,1,1,p[0])}};
-    /* the cloak's outline: sloping shoulders, the bulk of his folded arms beneath, then a long flare to the hem */
-    const hw=y=>y<22?0:y<30?10+(y-22)*1.5:y<56?22+2*Math.sin((y-30)/26*Math.PI/2):24+(y-56)*0.11;
-    const bu=y=>y<44?u:y<60?Math.round(u*(60-y)/16):0;      /* how far a part of him rises with each breath */
+    /* the cloak's outline: sloping shoulders, the bulk of his folded arms beneath, then a fall to the hem */
+    const hw=y=>y<22?0:y<29?9+(y-22)*1.4:y<50?19+2*Math.sin((y-29)/21*Math.PI/2):21+(y-50)*0.08;
+    const bu=y=>y<40?u:y<54?Math.round(u*(54-y)/14):0;      /* how far a part of him rises with each breath */
     /* a fan of long barred feathers rising behind his neck */
-    for(const[x,ang,len,pal]of[[-9,-0.45,15,'bark'],[9,0.45,15,'bark'],[-4,-0.18,17,'ash'],[4,0.18,17,'ash']]){
-      const p=FE[pal];for(let k=0;k<len;k++){const half=3.5*Math.min(1,(len-k)/(len*0.5)),cx=Math.round(x+Math.sin(ang)*k),yy=Math.round(30-Math.cos(ang)*k)+u;
+    for(const[x,ang,len,pal]of[[-8,-0.45,13,'bark'],[8,0.42,12,'bark'],[-3,-0.16,15,'ash'],[4,0.2,14,'ash']]){
+      const p=FE[pal];for(let k=0;k<len;k++){const half=3*Math.min(1,(len-k)/(len*0.5)),cx=Math.round(x+Math.sin(ang)*k),yy=Math.round(28-Math.cos(ang)*k)+u;
         R(Math.round(cx-half),yy,Math.round(half*2)+1,1,k%4===3?p[0]:p[1]);if(x>0)R(cx,yy,Math.round(half)+1,1,k%4===3?p[1]:p[2]);R(Math.round(cx-half),yy,1,1,p[0]);if(k<len*0.8)R(cx,yy,1,1,p[3])}}
     /* the shadowed depths of the cloak */
-    for(let y=22;y<=98;y++){const h=Math.round(hw(y))-1;if(h>0)R(-h,y+bu(y),h*2+1,1,'#0a140e')}
-    /* rows of green feathers from the hem upward, each row overlapping the one below and fanning outward */
-    const rows=[[97,6,16]];for(let y=90;y>=44;y-=6)rows.push([y,7,12]);
-    rows.forEach(([y,w,h],ri)=>{const hh=hw(y+3),off=ri%2?(w-1)/2:0;for(let x=-hh+off;x<=hh+1;x+=w-1){const X=Math.round(x),n=hash(X+40,y);
-      const pal=y>92?(n<0.5?'deep':'green'):n<0.2?'moss':n<0.38?'deep':'green';
-      FEA(X,y+bu(y),w,h+Math.floor(n*3),pal,X/hh*(y>92?0.3:0.22),false)}});
-    /* a capelet of big barred hawk and owl feathers over his shoulders, falling past his arms */
-    const hc=y=>clamp(12+(y-22)*1.5,0,25);
-    for(const[y,w,h]of[[40,8,14],[35,8,13],[30,8,12],[26,7,10],[22,6,8]]){const hh=hc(y),n0=y%2?(w-1)/2:0;
-      for(let x=-hh+n0;x<=hh;x+=w-2){const X=Math.round(x),n=hash(X+90,y);FEA(X,y+u,w,h+Math.floor(n*3),n<0.45?'bark':n<0.8?'ash':'moss',X/26*0.3,n<0.8)}}
+    for(let y=22;y<=84;y++){const h=Math.round(hw(y))-1;if(h>0)R(-h,y+bu(y),h*2+1,1,'#0a140e')}
+    /* feathers laid loosely, as if gathered by hand: scattered positions, mixed sizes, lengths, angles and tones,
+       drawn from the hem upward so each overlaps those below it (the same seed every frame, so only the breath moves) */
+    const rnd2=mulberry32(4207),q=()=>rnd2();
+    const body=[];for(let i=0;i<150;i++){const y=Math.round(36+q()*46),hh=hw(y+2),x=Math.round((q()*2-1)*(hh+0.5));const n=q();
+      body.push({x,y,w:4+Math.round(q()*3),h:7+Math.round(q()*5+(y-36)*0.08),pal:n<0.14?'moss':n<0.36?'deep':n<0.4?'bark':'green',lean:x/hh*0.25+(q()-0.5)*0.25})}
+    for(let i=0;i<16;i++){const x=Math.round((q()*2-1)*20);body.push({x,y:76+Math.round(q()*6),w:4+Math.round(q()*2),h:12+Math.round(q()*6),pal:q()<0.5?'deep':'green',lean:x/21*0.35+(q()-0.5)*0.2})}
+    body.sort((a,b2)=>b2.y-a.y).forEach(f=>FEA(f.x,f.y+bu(f.y),f.w,f.h,f.pal,f.lean,false));
+    /* a capelet of barred hawk and owl feathers over his shoulders, just as loosely laid */
+    const hc=y=>clamp(11+(y-22)*1.4,0,21),cap=[];
+    for(let i=0;i<46;i++){const y=Math.round(21+q()*17),x=Math.round((q()*2-1)*hc(y)),n=q();
+      cap.push({x,y,w:5+Math.round(q()*3),h:8+Math.round(q()*6),pal:n<0.45?'bark':n<0.82?'ash':'moss',lean:x/21*0.3+(q()-0.5)*0.2,bar:n<0.82&&q()<0.75})}
+    cap.sort((a,b2)=>b2.y-a.y).forEach(f=>FEA(f.x,f.y+u,f.w,f.h,f.pal,f.lean,f.bar));
     /* where the two edges of the cloak meet down the front, held with bone toggles */
-    for(let y=50;y<=100;y++)R(0,y+bu(y),1,1,'#06100a');for(const y of[52,62]){R(-1,y+bu(y),3,1,BONE);R(-1,y+1+bu(y),3,1,BONED)}
+    for(let y=44;y<=84;y++)R(0,y+bu(y),1,1,'#06100a');for(const y of[46,55]){R(-1,y+bu(y),3,1,BONE);R(-1,y+1+bu(y),3,1,BONED)}
     /* the necklace of bone beads with a carved pendant */
     for(let x=-6;x<=6;x+=2){const y=Math.round(24+Math.sqrt(36-x*x)*0.9);R(x,y+u,1,1,BONE)}
     E(0,33+u,2,2,BONED);E(0,33+u,1,1,BONE);R(0,33+u,1,1,STONE);
@@ -4246,12 +4249,12 @@ function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
   const lit=[];for(let y=0;y<WS_CH;y++)for(let x=0;x<WS_CW;x++){if(O(x,y))continue;if(O(x+1,y)||O(x+1,y-1))lit.push(x,y)}
   for(let k=0;k<lit.length;k+=2){const i=(lit[k+1]*WS_CW+lit[k])*4;D[i]+=(170-D[i])*0.3;D[i+1]+=(190-D[i+1])*0.3;D[i+2]+=(230-D[i+2])*0.3}
   g.putImageData(im,0,0);
-  g.globalCompositeOperation='destination-out';const f=g.createLinearGradient(0,94,0,WS_CH);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,'rgba(0,0,0,1)');g.fillStyle=f;g.fillRect(0,94,WS_CW,WS_CH-94);
+  g.globalCompositeOperation='destination-out';const f=g.createLinearGradient(0,78,0,104);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,'rgba(0,0,0,1)');g.fillStyle=f;g.fillRect(0,78,WS_CW,WS_CH-78);
   return c}
 function rgSpirit(g,T,hz){const ret=rgRet(rgK()),ap=RG.spiritMet&&!WS.on?1:WS.ap,a=ap*ret;if(a<=0)return;
   const v=(1-Math.cos(T*TAU/4.2))/2,b=v<0.3?0:v<0.75?1:2;               /* one slow breath every 4.2 s */
   const c=WS_CACHE[b]||(WS_CACHE[b]=wsPaint(b));
-  const sx=Math.round(VW/2+(WS_X-(camX+VW/2))*0.3),ty=Math.max(0,hz-84),x0=sx-75;WS.sx=sx;WS.ty=ty;WS.hz=hz;
+  const sx=Math.round(VW/2+(WS_X-(camX+VW/2))*0.3),ty=Math.max(0,hz-86),x0=sx-75;WS.sx=sx;WS.ty=ty;WS.hz=hz;
   g.globalCompositeOperation='lighter';const gl=g.createRadialGradient(sx,ty+46,0,sx,ty+46,74);gl.addColorStop(0,`rgba(110,210,130,${a*(0.09+0.03*v)})`);gl.addColorStop(1,'rgba(110,210,130,0)');g.fillStyle=gl;g.fillRect(sx-74,ty-28,148,148);g.globalCompositeOperation='source-over';
   if(ap<1){g.globalAlpha=a;for(let r=0;r<WS_CH;r+=2){const off=Math.round(Math.sin(r*0.3+T*6)*(1-ap)*10);g.drawImage(c,0,r,WS_CW,2,x0+off,ty+r,WS_CW,2)}g.globalAlpha=1;
     if(Math.random()<0.8)RGPART.push({x:sx+mr(-30,40),y:ty+mr(4,100),vy:-mr(6,16),vx:mr(-3,3),t:0,l:mr(0.8,1.5),c:[170,255,190]})}
