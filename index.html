@@ -4191,7 +4191,8 @@ function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
     BONE='#d8d0b8',BONED='#9a927c',B0='#2a1a10',B1='#4a2e1a',B2='#6e4626',B3='#8e6038',EYE='#f0c860',STONE='#5ec08a';
   /* feather colour ramps: dark edge, shadow side, lit side, quill */
   const FE={green:['#0c1c12','#1c3a26','#2c5636','#5c8c5e'],moss:['#161e10','#2e3c1e','#4a5c30','#7e9056'],
-    deep:['#08140e','#142c1e','#20442c','#3e6c46'],bark:['#1c140c','#3c2c1c','#5e4830','#9a8060'],ash:['#1a1c22','#363a42','#585e68','#9aa0aa']};
+    deep:['#08140e','#142c1e','#20442c','#3e6c46'],bark:['#1c140c','#3c2c1c','#5e4830','#9a8060'],ash:['#1a1c22','#363a42','#585e68','#9aa0aa'],
+    red:['#2a0a0c','#6a1418','#a42222','#e0705a'],crimson:['#1e060a','#4e0e16','#7c1a22','#c04a48'],rust:['#2a100a','#6a2814','#9a3e1e','#d8805a']};
   sprite(g,50,4,false,'#06080a',(R,E)=>{
     const POLY=(P,c,x0=-99,x1=99)=>{let y0=1e9,y1=-1e9;for(const p of P){y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
       for(let y=Math.floor(y0);y<=Math.ceil(y1);y++){const yy=y+0.5,xs=[];for(let i=0;i<P.length;i++){const a=P[i],q=P[(i+1)%P.length];
@@ -4210,7 +4211,7 @@ function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
     const hw=y=>y<15?0:y<21?6+(y-15)*1.17:y<33?13+1.5*Math.sin((y-21)/12*Math.PI/2):y<41?14.5-(y-33)*0.56:10+(y-41)*0.33;
     const bu=y=>y<28?u:0;                                   /* the shoulders and head rise with each breath */
     /* a short fan of barred feathers rising behind his neck */
-    for(const[x,ang,len,pal]of[[-5,-0.45,9,'bark'],[6,0.42,9,'bark'],[-2,-0.16,11,'ash'],[3,0.2,10,'ash']]){
+    for(const[x,ang,len,pal]of[[-5,-0.45,9,'crimson'],[6,0.42,9,'red'],[-2,-0.16,11,'red'],[3,0.2,10,'rust']]){
       const p=FE[pal];for(let k=0;k<len;k++){const half=2.2*Math.min(1,(len-k)/(len*0.5)),cx=Math.round(x+Math.sin(ang)*k),yy=Math.round(20-Math.cos(ang)*k)+u;
         R(Math.round(cx-half),yy,Math.round(half*2)+1,1,k%3===2?p[0]:p[1]);if(x>0)R(cx,yy,Math.round(half)+1,1,k%3===2?p[1]:p[2]);R(Math.round(cx-half),yy,1,1,p[0]);if(k<len*0.8)R(cx,yy,1,1,p[3])}}
     /* the shadowed depths of the cloak */
@@ -4225,7 +4226,7 @@ function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
     /* a capelet of barred hawk and owl feathers over his shoulders */
     const hc=y=>clamp(8+(y-15)*1.2,0,15),cap=[];
     for(let i=0;i<30;i++){const y=Math.round(14+q()*12),x=Math.round((q()*2-1)*hc(y)),n=q();
-      cap.push({x,y,w:4+Math.round(q()*2),h:6+Math.round(q()*4),pal:n<0.45?'bark':n<0.82?'ash':'moss',lean:x/15*0.3+(q()-0.5)*0.2,bar:n<0.82&&q()<0.75})}
+      cap.push({x,y,w:4+Math.round(q()*2),h:6+Math.round(q()*4),pal:n<0.5?'red':n<0.82?'crimson':'rust',lean:x/15*0.3+(q()-0.5)*0.2,bar:n<0.82&&q()<0.75})}
     cap.sort((a,b2)=>b2.y-a.y).forEach(f=>FEA(f.x,f.y+u,f.w,f.h,f.pal,f.lean,f.bar));
     /* where the two edges of the cloak meet, a bone toggle, and a braided cord drawing the cloak in at the waist */
     for(let y=28;y<=58;y++)if(y<40||y>41)R(0,y,1,1,'#06100a');R(-1,32,3,1,BONE);R(-1,33,3,1,BONED);
