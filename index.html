@@ -4180,18 +4180,19 @@ const RG_SPIRIT_TALK=[
   {who:'WS',say:'[Wild Spirit: placeholder, a second line]'},
   {who:'WS',say:'[Wild Spirit: placeholder, a last line before the Meadows of Memory]'},
   {say:'[Porridge: placeholder reply]'}];
-const WS_CW=150,WS_CH=118,WS_X=150;          /* sprite canvas size; WS_X = where in the world he hangs (with parallax) */
+const WS_CW=150,WS_CH=122,WS_X=150;          /* sprite canvas size; WS_X = where in the world he hangs (with parallax) */
 const WS={sky:true,on:false,grow:false,ap:0,sx:0,ty:0,hz:0,talkH:0,
   get x(){return camX+WS.sx},get y(){return camY+WS.ty+50},
-  side(){return VW-(WS.sx+48)-6>=110},boxW(){return this.side()?VW-(WS.sx+48)-6:VW-26},boxY(h){return this.side()?clamp(WS.ty+30,4,VH-h-30):clamp(WS.hz+12,4,VH-h-30)}};
+  side(){return VW-(WS.sx+44)-6>=110},boxW(){return this.side()?VW-(WS.sx+44)-6:VW-26},boxY(h){return this.side()?clamp(WS.ty+30,4,VH-h-30):clamp(WS.hz+12,4,VH-h-30)}};
 const WS_CACHE=[];
-/* a tall, lean druid with a grey wolf's head: long layered robes, leather straps, bone and wood charms */
+/* a tall, lean druid with a grey wolf's head, wrapped head to hem in a cloak of layered feathers */
 function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
   const F0='#16171c',F1='#3a3c46',F2='#5e616c',F3='#8e909a',F4='#c4c4c8',F5='#e6e2da',
-    G0='#0e1a14',G1='#1a2e22',G2='#264232',G3='#355a42',G4='#4c7656',G5='#6c9670',
-    T1='#2a2620',T2='#3c3628',T3='#524a36',B0='#2a1a10',B1='#4a2e1a',B2='#6e4626',B3='#8e6038',
-    GOLD='#a88a4a',GOLDL='#d8c07a',GOLDD='#6e5a30',BONE='#d8d0b8',BONED='#9a927c',EYE='#f0c860',EYEL='#fff0b0',STONE='#5ec08a';
-  sprite(g,75,4,false,'#07090c',(R,E)=>{
+    BONE='#d8d0b8',BONED='#9a927c',B1='#4a2e1a',B2='#6e4626',EYE='#f0c860',STONE='#5ec08a';
+  /* feather colour ramps: dark edge, shadow side, lit side, quill */
+  const FE={green:['#0c1c12','#1c3a26','#2c5636','#5c8c5e'],moss:['#161e10','#2e3c1e','#4a5c30','#7e9056'],
+    deep:['#08140e','#142c1e','#20442c','#3e6c46'],bark:['#1c140c','#3c2c1c','#5e4830','#9a8060'],ash:['#1a1c22','#363a42','#585e68','#9aa0aa']};
+  sprite(g,75,4,false,'#06080a',(R,E)=>{
     const POLY=(P,c,x0=-99,x1=99)=>{let y0=1e9,y1=-1e9;for(const p of P){y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
       for(let y=Math.floor(y0);y<=Math.ceil(y1);y++){const yy=y+0.5,xs=[];for(let i=0;i<P.length;i++){const a=P[i],q=P[(i+1)%P.length];
         if(a[1]<=yy&&q[1]>yy||q[1]<=yy&&a[1]>yy)xs.push(a[0]+(yy-a[1])*(q[0]-a[0])/(q[1]-a[1]))}
@@ -4200,39 +4201,36 @@ function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
     const UP=P=>P.map(([x,y])=>[x,y+u]);
     const LN=(x0,y0,x1,y1,c)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);for(let i=0;i<=n;i++)R(Math.round(x0+(x1-x0)*i/n),Math.round(y0+(y1-y0)*i/n),1,1,c)};
     const LNU=(x0,y0,x1,y1,c)=>LN(x0,y0+u,x1,y1+u,c);
-    const SH=(P,lit,dark)=>{POLY(P,lit);POLY(P,dark,-99,-1)};   /* moonlight from his right */
-    /* two long strips of cloth hang from his belt and lift a little on the night wind */
-    POLY([[13,55],[18,56],[22,66],[27,78],[30,90],[26,87],[24,91],[21,80],[16,66],[12,58]],G3);LN(18,56,22,66,G4);LN(22,66,27,78,G4);LN(27,78,30,90,G4);LN(16,64,22,84,G2);
-    POLY([[11,57],[14,58],[17,70],[19,84],[16,82],[14,86],[12,72]],G2);LN(14,59,18,80,G3);
-    /* the hood, down, lying in folds behind his neck */
-    SH(MIR([[0,15],[8,14],[13,18],[15,25],[12,30],[0,30]]).map(([x,y])=>[x,y+u]),G2,G1);LNU(11,18,13,27,G3);LNU(-11,18,-13,27,G0);
-    /* the long robe, open down the front over a darker tunic, falling to a hem that fades into the night */
-    const ROBE=MIR([[0,40],[16,40],[19,56],[21,76],[25,97],[17,100],[9,97],[0,102]]);SH(ROBE,G2,G1);
-    for(const[x0,y0,x1,y1,cc]of[[12,58,16,98,G1],[17,60,22,96,G3],[18,64,23,94,G4],[-12,58,-15,98,G0],[-17,60,-21,96,G0],[-8,60,-10,98,G0]])LN(x0,y0,x1,y1,cc);
-    SH(MIR([[0,44],[5,44],[6,70],[8,100],[0,101]]),T2,T1);LN(0,58,0,100,T1);LN(3,60,5,98,T3);
-    for(let y=44;y<=99;y++){const t=(y-44)/55,x=Math.round(5+3*t*t);R(x+1,y,1,1,y%4?G4:GOLD);R(-x-1,y,1,1,y%4?G1:GOLD)}
-    /* torso and the mantle over his shoulders, rising as he breathes */
-    SH(UP(MIR([[0,22],[8,23],[18,28],[20,34],[18,44],[16,56],[0,56]])),G2,G1);
-    const MAN=UP(MIR([[0,21],[9,21],[18,25],[23,31],[23,39],[19,42],[13,39],[7,37],[0,38]]));SH(MAN,G3,G2);
-    LNU(10,22,19,26,G5);LNU(19,26,23,32,G4);LNU(-10,22,-19,26,G3);
-    for(const sg of[1,-1])for(const[a,bq]of[[[0,37],[7,36]],[[7,36],[13,38]],[[13,38],[19,41]],[[19,41],[22,38]]])LNU(a[0]*sg,a[1],bq[0]*sg,bq[1],sg>0?GOLD:GOLDD);
-    /* upper arms under the mantle */
-    for(const sg of[1,-1])SH(UP([[16*sg,38],[22*sg,37],[23*sg,46],[20*sg,50],[16*sg,47]]).map(([x,y])=>[x,y]),sg>0?G2:G1,sg>0?G2:G1);
-    /* a leather strap across the chest, and a necklace of bone beads with a carved pendant */
-    for(let i=0;i<=15;i++){const x=Math.round(14-i*1.25),y=27+i;R(x,y+u,2,1,i%5===2?B3:B1);R(x,y+1+u,2,1,B0)}
+    const SH=(P,lit,dark)=>{POLY(P,lit);POLY(P,dark,-99,-1)};
+    /* one feather hanging from (x,y), leaning outward by `lean` pixels per row: a vane narrowing to a point, a pale quill,
+       a dark left edge and a lit right edge (moonlight from his right). Barred feathers carry dark bands. */
+    const FEA=(x,y,w,h,pal,lean,bar)=>{const p=FE[pal],dk=x<-4;
+      for(let k=0;k<h;k++){const half=w/2*Math.min(1,(h-k)/(h*0.55))*(k===0?0.6:1),cx=x+lean*k,yy=y+k,l=Math.round(cx-half),r=Math.round(cx+half),q=Math.round(cx);
+        const band=bar&&k%4===3;R(l,yy,r-l+1,1,band?p[0]:p[1]);if(r>q)R(q+1,yy,r-q,1,band?p[1]:dk?p[1]:p[2]);
+        R(l,yy,1,1,p[0]);if(r-l>2&&!dk)R(r,yy,1,1,p[3]);if(k<h*0.75)R(q,yy,1,1,p[3]);if(k===h-1)R(q,yy,1,1,p[0])}};
+    /* the cloak's outline: sloping shoulders, the bulk of his folded arms beneath, then a long flare to the hem */
+    const hw=y=>y<22?0:y<30?10+(y-22)*1.5:y<56?22+2*Math.sin((y-30)/26*Math.PI/2):24+(y-56)*0.11;
+    const bu=y=>y<44?u:y<60?Math.round(u*(60-y)/16):0;      /* how far a part of him rises with each breath */
+    /* a fan of long barred feathers rising behind his neck */
+    for(const[x,ang,len,pal]of[[-9,-0.45,15,'bark'],[9,0.45,15,'bark'],[-4,-0.18,17,'ash'],[4,0.18,17,'ash']]){
+      const p=FE[pal];for(let k=0;k<len;k++){const half=3.5*Math.min(1,(len-k)/(len*0.5)),cx=Math.round(x+Math.sin(ang)*k),yy=Math.round(30-Math.cos(ang)*k)+u;
+        R(Math.round(cx-half),yy,Math.round(half*2)+1,1,k%4===3?p[0]:p[1]);if(x>0)R(cx,yy,Math.round(half)+1,1,k%4===3?p[1]:p[2]);R(Math.round(cx-half),yy,1,1,p[0]);if(k<len*0.8)R(cx,yy,1,1,p[3])}}
+    /* the shadowed depths of the cloak */
+    for(let y=22;y<=98;y++){const h=Math.round(hw(y))-1;if(h>0)R(-h,y+bu(y),h*2+1,1,'#0a140e')}
+    /* rows of green feathers from the hem upward, each row overlapping the one below and fanning outward */
+    const rows=[[97,6,16]];for(let y=90;y>=44;y-=6)rows.push([y,7,12]);
+    rows.forEach(([y,w,h],ri)=>{const hh=hw(y+3),off=ri%2?(w-1)/2:0;for(let x=-hh+off;x<=hh+1;x+=w-1){const X=Math.round(x),n=hash(X+40,y);
+      const pal=y>92?(n<0.5?'deep':'green'):n<0.2?'moss':n<0.38?'deep':'green';
+      FEA(X,y+bu(y),w,h+Math.floor(n*3),pal,X/hh*(y>92?0.3:0.22),false)}});
+    /* a capelet of big barred hawk and owl feathers over his shoulders, falling past his arms */
+    const hc=y=>clamp(12+(y-22)*1.5,0,25);
+    for(const[y,w,h]of[[40,8,14],[35,8,13],[30,8,12],[26,7,10],[22,6,8]]){const hh=hc(y),n0=y%2?(w-1)/2:0;
+      for(let x=-hh+n0;x<=hh;x+=w-2){const X=Math.round(x),n=hash(X+90,y);FEA(X,y+u,w,h+Math.floor(n*3),n<0.45?'bark':n<0.8?'ash':'moss',X/26*0.3,n<0.8)}}
+    /* where the two edges of the cloak meet down the front, held with bone toggles */
+    for(let y=50;y<=100;y++)R(0,y+bu(y),1,1,'#06100a');for(const y of[52,62]){R(-1,y+bu(y),3,1,BONE);R(-1,y+1+bu(y),3,1,BONED)}
+    /* the necklace of bone beads with a carved pendant */
     for(let x=-6;x<=6;x+=2){const y=Math.round(24+Math.sqrt(36-x*x)*0.9);R(x,y+u,1,1,BONE)}
     E(0,33+u,2,2,BONED);E(0,33+u,1,1,BONE);R(0,33+u,1,1,STONE);
-    /* arms crossed: plain sleeves, leather bracers, a wolf's hands resting on the opposite arms */
-    const ARM=(x0,y0,x1,y1,t,c,hi,lo)=>{for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++){const y=Math.round(y0+(y1-y0)*(x-x0)/(x1-x0))+u;R(x,y,1,t,c);R(x,y,1,1,hi);R(x,y+t-1,1,1,lo)}};
-    ARM(-15,42,21,47,6,G2,G3,G0);ARM(-15,42,-6,43,6,B1,B2,B0);for(const x of[-12,-8])LNU(x,42,x,47,B0);
-    E(-17,43+u,3,2,F2);R(-19,42+u,3,1,F3);for(const x of[-20,-18])R(x,45+u,1,1,F0);
-    ARM(-21,49,15,44,6,G3,G4,G1);ARM(6,45,15,44,6,B2,B3,B0);for(const x of[8,12])LNU(x,44,x,49,B0);
-    E(17,45+u,3,2,F3);R(16,44+u,3,1,F4);for(const x of[17,19])R(x,47+u,1,1,F0);
-    for(const sg of[1,-1])POLY(UP([[19*sg,49],[23*sg,48],[22*sg,57],[18*sg,53]]),sg>0?G3:G1);
-    /* belt with a bone ring, a pouch and a cord of feathers and wooden beads */
-    R(-16,55,33,3,B1);R(-16,55,33,1,B3);R(-16,57,33,1,B0);E(-3,56,2,2,BONED);R(-3,56,1,1,B0);
-    SH([[-13,58],[-7,58],[-7,64],[-10,66],[-13,64]],B2,B1);R(-13,58,7,1,B3);LN(-10,59,-10,63,B0);
-    LN(9,58,10,69,BONED);for(const y of[61,64])E(10,y,1,1,B2);POLY([[9,69],[12,70],[12,77],[10,74]],F4);LN(10,70,11,76,F2);POLY([[11,68],[14,68],[15,74]],F3);
     /* a thick ruff of fur at his neck */
     SH(UP(MIR([[0,18],[6,18],[10,21],[8,23],[10,25],[6,25],[4,28],[0,27]])),F3,F2);LNU(6,24,8,22,F4);LNU(-6,24,-8,22,F2);
     /* the wolf's head: tall ears, a long muzzle, pale cheeks, calm amber eyes */
@@ -4244,11 +4242,11 @@ function wsPaint(b){const c=mk(WS_CW,WS_CH),g=c.getContext('2d'),u=-b;
     R(-1,18+u,3,2,F0);R(0,18+u,1,1,F2);R(0,20+u,1,1,F0);R(-2,21+u,2,1,F1);R(1,21+u,2,1,F1);
     R(-7,11+u,3,1,F0);R(4,11+u,3,1,F0);R(-6,12+u,2,1,EYE);R(4,12+u,2,1,EYE);R(-5,12+u,1,1,F0);R(4,12+u,1,1,F0);R(-7,12+u,1,1,F1);R(6,12+u,1,1,F1);
     R(-6,13+u,2,1,F1);R(4,13+u,2,1,F1)});
-  const im=g.getImageData(0,0,WS_CW,WS_CH),D=im.data,O=(x,y)=>{if(x<0||x>=WS_CW||y<0)return true;const i=(y*WS_CW+x)*4;return D[i+3]===0||D[i]===7&&D[i+1]===9&&D[i+2]===12};
+  const im=g.getImageData(0,0,WS_CW,WS_CH),D=im.data,O=(x,y)=>{if(x<0||x>=WS_CW||y<0)return true;const i=(y*WS_CW+x)*4;return D[i+3]===0||D[i]===6&&D[i+1]===8&&D[i+2]===10};
   const lit=[];for(let y=0;y<WS_CH;y++)for(let x=0;x<WS_CW;x++){if(O(x,y))continue;if(O(x+1,y)||O(x+1,y-1))lit.push(x,y)}
   for(let k=0;k<lit.length;k+=2){const i=(lit[k+1]*WS_CW+lit[k])*4;D[i]+=(170-D[i])*0.3;D[i+1]+=(190-D[i+1])*0.3;D[i+2]+=(230-D[i+2])*0.3}
   g.putImageData(im,0,0);
-  g.globalCompositeOperation='destination-out';const f=g.createLinearGradient(0,90,0,WS_CH);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,'rgba(0,0,0,1)');g.fillStyle=f;g.fillRect(0,90,WS_CW,WS_CH-90);
+  g.globalCompositeOperation='destination-out';const f=g.createLinearGradient(0,94,0,WS_CH);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,'rgba(0,0,0,1)');g.fillStyle=f;g.fillRect(0,94,WS_CW,WS_CH-94);
   return c}
 function rgSpirit(g,T,hz){const ret=rgRet(rgK()),ap=RG.spiritMet&&!WS.on?1:WS.ap,a=ap*ret;if(a<=0)return;
   const v=(1-Math.cos(T*TAU/4.2))/2,b=v<0.3?0:v<0.75?1:2;               /* one slow breath every 4.2 s */
