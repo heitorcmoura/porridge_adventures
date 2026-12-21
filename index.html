@@ -4564,7 +4564,7 @@ MM.post=(g,T,DX,DY)=>{g.globalCompositeOperation='multiply';g.fillStyle='rgb(118
 const BOB_AGGRO=105;
 class BoxBobcat{
   constructor(x,y){Object.assign(this,{hx:x,hy:y,r:8});this.reset()}
-  reset(){Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:3,maxHp:3,dead:false,deathT:0,flip:Math.random()<0.5,state:'idle',t:mr(0.5,1.5),a:Math.random()*10,flash:0,hop:null,dir:[1,0],hit:false,combo:0,strafe:Math.random()<0.5?1:-1})}
+  reset(){Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:3,maxHp:3,dead:false,deathT:0,flip:Math.random()<0.5,cross:false,dur:0.22,state:'idle',t:mr(0.5,1.5),a:Math.random()*10,flash:0,hop:null,dir:[1,0],hit:false,combo:0,strafe:Math.random()<0.5?1:-1})}
   get high(){return this.z>12}
   hopTo(tx,ty,dur,h){const dx=tx-this.x,dy=ty-this.y;this.hop={vx:dx/dur,vy:dy/dur,t:0,dur,h};if(Math.abs(dx)>1)this.flip=dx<0}
   update(dt){this.a+=dt;this.flash=Math.max(0,this.flash-dt);if(this.dead){this.deathT+=dt;return}if(intro.on||trans)return;
@@ -4583,12 +4583,12 @@ class BoxBobcat{
           if(this.t<=0){this.strafe*=-1;const step=Math.min(22,Math.max(0,dd-22)),px=-dy/L*this.strafe*10,py=dx/L*this.strafe*6;this.hopTo(this.x+dx/L*step+px,this.y+dy/L*step+py,0.3,6);this.t=0.12}}break;
       /* the wind-up: the glove pulls back (and it can be hit out of it) */
       case 'wind':this.t-=dt;this.z=0;if(this.t>0.12){this.dir=[dx/L,dy/L];this.flip=dx<0}
-        if(this.t<=0){this.state='jab';this.t=0.16;this.hit=false;sfx('swipe')}break;
-      /* the jab: a quick lunge with the glove out */
-      case 'jab':{this.t-=dt;moveEnt(this,this.dir[0]*150*dt,this.dir[1]*90*dt,6);
-        const gx=this.x+(this.flip?-12:12),gy=this.y;if(!this.hit&&!dog.z&&Math.hypot(dog.x-gx,dog.y-gy)<11){this.hit=true;hurtDog(1,this.dir[0],this.dir[1]);sfx('punch');shake=Math.max(shake,0.3);
+        if(this.t<=0){this.state='jab';this.cross=this.combo>0;this.dur=this.cross?0.26:0.22;this.t=this.dur;this.hit=false;sfx('swipe')}break;
+      /* the punch: a lunge off the back foot, the arm snapping out to full length, then back. The follow-up is a heavier cross */
+      case 'jab':{this.t-=dt;const k=1-this.t/this.dur;if(k<0.55)moveEnt(this,this.dir[0]*(this.cross?190:160)*dt,this.dir[1]*100*dt,6);
+        const gx=this.x+(this.flip?-17:17),gy=this.y;if(!this.hit&&!dog.z&&this.ext()>0.6&&Math.hypot(dog.x-gx,dog.y-gy)<12){this.hit=true;hurtDog(1,this.dir[0],this.dir[1]);sfx('punch');shake=Math.max(shake,0.3);
           for(let i=0;i<6;i++)addPart({x:gx,y:gy,z:16,vx:mr(-40,40),vy:mr(-20,20),vz:mr(10,40),g:120,life:0.3,max:0.3,col:i%2?'#fff2d0':'#ff8a6a'})}
-        if(this.t<=0){this.combo++;if(this.combo<2&&Math.random()<0.5&&dd<34){this.state='wind';this.t=0.22}else{this.combo=0;this.state='recover';this.t=0.55}}break}
+        if(this.t<=0){this.combo++;if(this.combo<2&&Math.random()<0.6&&dd<38){this.state='wind';this.t=0.2}else{this.combo=0;this.state='recover';this.t=0.55}}break}
       /* catching its breath, open to a counter, then a hop back out */
       case 'recover':this.t-=dt;this.z=0;if(this.t<=0){this.state='stalk';this.t=0.3;this.hopTo(this.x-dx/L*24,this.y-dy/L*16,0.32,7)}break;
       case 'home':{const hx=this.hx-this.x,hy=this.hy-this.y,hl=Math.hypot(hx,hy);if(!this.hop){if(hl<6){this.state='idle';this.t=1}else{const s=Math.min(24,hl);this.hopTo(this.x+hx/hl*s,this.y+hy/hl*s,0.34,6)}}
@@ -4602,34 +4602,50 @@ class BoxBobcat{
       /* the gloves drop */
       for(const s of[-1,1])addPart({x:this.x+s*4,y:this.y,z:14,vx:s*14,vy:3,vz:40,g:160,life:1.4,max:1.4,col:'#c02020',sz:3})}}
   shadow(g){if(!this.dead)ell(g,this.x-camX,this.y-camY,Math.max(4,7-Math.round(this.z*0.12)),2,'rgba(6,8,20,0.35)')}
-  draw(g){if(this.dead)return;const X=Math.round(this.x-camX),Y=Math.round(this.y-camY-this.z);
-    const F='#c08850',F2='#a06c3c',F3='#d8a468',DK='#3a2418',CR='#f0e0c0',RD='#d02a2a',RD2='#ff6a5a',RD3='#8a1010',CF='#f4f4f4';
-    const st=this.state,air=this.z>1.5,wind=st==='wind',jab=st==='jab',rec=st==='recover',br=Math.floor(this.a*7)%2;
-    const glove=(x,y)=>{R(x-2,y-2,5,5,RD);R(x-3,y-1,1,3,RD);R(x-1,y-3,3,1,RD);R(x-1,y-2,2,1,RD2);R(x-2,y-1,1,1,RD2);R(x+1,y+1,2,2,RD3);R(x-2,y+2,5,1,CF)};
-    let R;
+  /* how far the punching arm is out: snaps out fast, holds, pulls back */
+  ext(){if(this.state!=='jab')return 0;const k=1-this.t/this.dur;return k<0.3?k/0.3:k<0.7?1:Math.max(0,1-(k-0.7)/0.3)}
+  draw(g){if(this.dead)return;const st=this.state,wind=st==='wind',jab=st==='jab',rec=st==='recover',air=this.z>1.5,cross=this.cross,e=this.ext(),fs=this.flip?-1:1;
+    const shk=wind?(Math.floor(this.a*40)%2?1:-1):0,X=Math.round(this.x-camX)+shk,Y=Math.round(this.y-camY-this.z);
+    const F='#c08850',F2='#a06c3c',DK='#3a2418',CR='#f0e0c0',RD='#d02a2a',RD2='#ff6a5a',RD3='#8a1010',CF='#f4f4f4',MO='#3a0a0a',WT='#fff8f0';
+    const pump=st==='stalk'&&!air?Math.floor(this.a*10)%2:0,br=Math.floor(this.a*7)%2;
+    /* body pose: crouched and coiled back for the wind-up, lunging forward in the punch */
+    const bx=wind?-2:jab?Math.round((cross?4:3)*Math.min(1,e*1.5)):0,by=wind?2:jab?1:rec?1:0;
+    let R;const glove=(x,y,big)=>{const s=big?1:0;R(x-2-s,y-2-s,5+s*2,5+s*2,RD);R(x-3-s,y-1,1,3,RD);R(x-1,y-3-s,3,1,RD);R(x-1-s,y-2-s,2,1,RD2);R(x-2-s,y-1-s,1,1,RD2);R(x+1,y+1,2+s,2+s,RD3);R(x-3-s,y-1,1,4,CF)};
     sprite(g,X,Y,this.flip,'#160c08',(R0,E)=>{R=R0;
-      /* hind legs: tucked up in the air, planted (and bouncing) on the ground */
+      /* legs: a bouncing stance, tucked in the air, crouched to spring, or a long lunge with the back leg driving */
       if(air){R(-4,-6,3,4,F2);R(1,-6,3,4,F2);R(-5,-3,3,2,CR);R(1,-3,3,2,CR)}
+      else if(jab&&e>0.2){for(let i=0;i<6;i++)R(-3-i,-8+i,3,2,F2);R(-11,-2,4,2,F);R(-11,-1,2,1,CR);R(bx+1,-8,3,5,F2);R(bx+2,-4,3,2,F2);R(bx+2,-2,5,2,F);R(bx+5,-1,2,1,CR)}
+      else if(wind){R(-6,-5,3,3,F2);R(-7,-2,5,2,F);R(1,-6,3,4,F2);R(1,-2,5,2,F);R(-7,-1,2,1,CR);R(4,-1,2,1,CR)}
       else{R(-4,-7,3,6,F2);R(1,-7,3,6,F2);R(-5,-2,4,2,F);R(1,-2,4,2,F);R(-5,-1,2,1,CR);R(3,-1,2,1,CR)}
-      /* bobbed tail */
-      R(-8,-10,3,2,F);R(-9,-11,2,2,DK);R(-8,-9,2,1,CR);
-      /* torso, leaning into the punch */
-      const lean=jab?2:wind?-1:0,hb=jab?1:0;
-      E(0+lean,-13,5,6,F);E(1+lean,-12,3,4,CR);for(const[sx,sy]of[[-3,-15],[-2,-11],[-4,-13],[3,-17],[-1,-17],[2,-9],[4,-12]])R(sx+lean,sy,1,1,DK);R(-4+lean,-12,1,2,F2);for(const[sx,sy]of[[-3,-5],[2,-5]])R(sx,sy,1,1,DK);
-      /* head */
-      const hx=1+lean+hb,hy=-22+(rec?1:0);
+      /* bobbed tail, bristling up when it attacks */
+      if(wind||jab){R(-8+bx,-13+by,3,2,F);R(-9+bx,-15+by,2,3,DK)}else{R(-8,-10,3,2,F);R(-9,-11,2,2,DK);R(-8,-9,2,1,CR)}
+      /* torso */
+      E(bx,-13+by,5,6,F);E(1+bx,-12+by,3,4,CR);for(const[sx,sy]of[[-3,-15],[-2,-11],[-4,-13],[3,-17],[-1,-17],[2,-9],[4,-12]])R(sx+bx,sy+by,1,1,DK);R(-4+bx,-12+by,1,2,F2);
+      /* head, thrust forward into the punch */
+      const hx=1+bx+(jab?1:0),hy=-22+by+(wind?1:0);
       E(hx,hy,5,4,F);R(hx-4,hy-1,2,4,CR);R(hx+4,hy-1,2,4,CR);R(hx-4,hy,1,2,DK);R(hx+5,hy,1,2,DK);
-      R(hx-3,hy-6,3,3,F);R(hx-3,hy-9,1,3,DK);R(hx-2,hy-5,1,1,'#e8a0a0');R(hx+1,hy-6,3,3,F);R(hx+3,hy-9,1,3,DK);R(hx-1,hy-3,1,1,DK);R(hx+1,hy-4,1,1,DK);R(hx+2,hy-5,1,1,'#e8a0a0');
-      R(hx-2,hy-3,4,1,F2);R(hx,hy-4,1,1,DK);
-      R(hx+2,hy+1,4,2,CR);R(hx+5,hy,1,1,'#c06070');R(hx+3,hy+3,2,1,DK);
-      R(hx+1,hy-2,2,1,'#e8d040');R(hx+2,hy-2,1,1,'#101008');R(hx+1,hy-3,2,1,DK);
-      if(rec){R(hx-1,hy-2,2,1,DK)}
-      /* gloves: guard up, pulled back for the wind-up, or thrown out in a jab */
-      if(jab){R(hx+2,-16,9,2,F);glove(13+lean,-16);glove(hx+3,-12)}
-      else if(wind){glove(-4,-15);glove(hx+4,-13)}
-      else{const bb=air?0:br;glove(hx-3,-14+bb);glove(hx+7,-16+bb)}
+      if(wind||jab){/* ears pinned back */R(hx-5,hy-5,4,2,F);R(hx-7,hy-6,2,1,DK);R(hx-1,hy-6,4,2,F);R(hx-3,hy-7,2,1,DK);R(hx-4,hy-5,1,1,'#e8a0a0')}
+      else{R(hx-3,hy-6,3,3,F);R(hx-3,hy-9,1,3,DK);R(hx-2,hy-5,1,1,'#e8a0a0');R(hx+1,hy-6,3,3,F);R(hx+3,hy-9,1,3,DK);R(hx+2,hy-5,1,1,'#e8a0a0')}
+      R(hx-1,hy-3,1,1,DK);R(hx-2,hy-3,4,1,F2);
+      /* a hard scowl: heavy brow slanting down to the nose, narrowed eye */
+      R(hx,hy-4,1,1,DK);R(hx+1,hy-3,3,1,DK);R(hx+1,hy-2,2,1,'#e8d040');R(hx+2,hy-2,1,1,'#101008');
+      R(hx+2,hy+1,4,2,CR);R(hx+5,hy,1,1,'#c06070');
+      /* the mouth: a snarl with fangs when it attacks, panting after */
+      if(wind||jab){R(hx+2,hy+2,4,2,MO);R(hx+2,hy+2,1,1,WT);R(hx+5,hy+2,1,1,WT)}else if(rec){R(hx+3,hy+2,2,2,MO);R(hx+3,hy+3,1,1,'#e86070')}else R(hx+3,hy+3,2,1,DK);
+      /* the gloves */
+      if(jab){const reach=Math.round(4+e*12),gy=(cross?-18:-16)+by,sx=hx+2;
+        R(sx,gy-1,reach,3,F);R(sx,gy+1,reach,1,F2);glove(sx+reach+2,gy,e>0.6);
+        if(cross)glove(hx+1,-12+by);else glove(hx+3,-19+by)}
+      else if(wind){glove(hx-4,-17+by);glove(hx-8,-13+by)}
+      else if(rec){glove(hx-2,-9+by);glove(hx+5,-9+by)}
+      else{const bb=air?0:br;glove(hx-3+pump,-14+bb);glove(hx+7+(1-pump)*2,-16+bb)}
     },this.flash>0?'#ffffff':null);
-    if(st==='wind'&&Math.floor(this.t*20)%2){g.fillStyle='#1e1630';g.fillRect(X-1,Y-38,3,7);g.fillRect(X-1,Y-30,3,3);g.fillStyle='#ff6a5a';g.fillRect(X,Y-37,1,5);g.fillRect(X,Y-29,1,1)}}}
+    /* speed lines behind the glove, and a starburst where it lands at full stretch */
+    if(jab&&e>0.3){const gy=Y+(cross?-18:-16)+by,gx=X+fs*(bx+1+3+Math.round(4+e*12)+2);g.fillStyle=`rgba(255,248,224,${0.7*e})`;
+      for(const[dy,l]of[[-3,8],[0,12],[3,7]])g.fillRect(fs>0?gx-6-l:gx+6,gy+dy,l,1);
+      if(e>0.9){const cx=gx+fs*5;g.fillStyle='#fff2b0';g.fillRect(cx-1,gy-4,2,9);g.fillRect(cx-4,gy-1,9,2);g.fillStyle='#ffffff';g.fillRect(cx-2,gy-2,4,4);g.fillStyle='#ffd040';
+        for(const[ox,oy]of[[-4,-4],[3,-4],[-4,3],[3,3]])g.fillRect(cx+ox,gy+oy,1,1)}}
+    if(wind&&Math.floor(this.t*20)%2){g.fillStyle='#1e1630';g.fillRect(X-1,Y-38,3,7);g.fillRect(X-1,Y-30,3,3);g.fillStyle='#ff6a5a';g.fillRect(X,Y-37,1,5);g.fillRect(X,Y-29,1,1)}}}
 /* one Moon Crow in the central meadow, one Boxing Bobcat on the south island by the cottage */
 const MM_BOB=[748,446];
 MM.enemies.push(new MoonCrow(...MM_CROW),new BoxBobcat(...MM_BOB));
