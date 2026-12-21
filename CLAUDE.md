@@ -56,8 +56,8 @@ Porridge waking on her dog bed in the living room with her two dads.
   is saved; at the end of the scene he scatters into a flock of birds (`wsBurst`, `WS_BIRDS`) and the "Journey" track
   starts (`RG.journey`, saved; `music/journey.mp3`). His speech box sits beside him (`WS.sky` in `drawDialogue`).
 
-- Meadows of Memory (`MM`): islands of meadow with farmhouses (`makeFarmhouse`, `MM_HOUSES`) joined by crystal floors
-  over a night sky (`MMI` islands, `MMP` paths, `mmG` 0 sky / 1 grass / 2 crystal). Night tint and window light are in `MM.post`.
+- Meadows of Memory (`MM`): islands of meadow with four abandoned farmsteads, each different (`makeFarmhouse(v)`: 0 farmhouse, 1 barn, 2 stone cottage, 3 leaning house + silo; `MM_HOUSES`) joined by crystal floors
+  over a night sky (`MMI` islands, `MMP` paths, `mmG` 0 sky / 1 grass / 2 crystal). Night tint is in `MM.post`.
   Music: Journey. Enemy: `class MoonCrow` (sunglasses; looks up, gathers moonlight, aims, fires a beam; 3 hp; one at `MM_CROW`).
 
 ## Still to build
