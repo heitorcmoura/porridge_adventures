@@ -21,9 +21,9 @@ Porridge waking on her dog bed in the living room with her two dads.
 - Double-clicking `index.html` works, but music will not load from a `file://` page.
 - To hear music, serve the folder: `python -m http.server` then open http://localhost:8000
   (or VS Code's Live Server).
-- `const DEBUG=true;` boots into the Debug Room. Its pads are grouped in labelled rows (`DBG_CATS`: Game, Buffs, Story,
-  then the warps by region). The same actions are in a pop-up Debug menu (DEBUG button at the top, or the ` / M key;
-  Esc closes): a warp drop-down, buff toggles that show their state, and story skips (incl. "Scarecrow fight").
+- `const DEBUG=true;` boots into the Debug Room, where the Debug menu opens by itself: one clickable dropdown per group
+  (`DBG_CATS`: Game, Buffs, Story, then the warps by region). Opening a group closes the others; buff toggles show their state;
+  story skips include "Scarecrow fight". Elsewhere the DEBUG button at the top or the ` / M key opens it; Esc closes.
   Set DEBUG to `false` for real play. Press 9 to return to the Debug Room.
 
 ## Controls

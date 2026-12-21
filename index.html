@@ -29,6 +29,12 @@ canvas{position:absolute;left:0;top:0;image-rendering:pixelated;image-rendering:
 #dbgm select{flex:1;min-width:0}
 #dbgm button.on{background:#7a5a20;border-color:#f2d24a;color:#fff3d6}
 #dbgm .x{float:right;padding:0 6px}
+#dbgm .cat{margin:4px 0}
+#dbgm .hd{display:block;width:100%;text-align:left;font-weight:bold;letter-spacing:1px;background:#2a2448;border-left:4px solid var(--c)}
+#dbgm .hd:hover,#dbgm .open>.hd{background:#3e3668}
+#dbgm .items{display:none;flex-wrap:wrap;gap:4px;padding:5px 0 3px 8px}
+#dbgm .open>.items{display:flex}
+#dbgm .tip{margin:8px 0 0;font-size:10px;color:#8a7ab8}
 </style>
 </head>
 <body>
@@ -6147,7 +6153,7 @@ DBG.solid=(x,y)=>x<DR.x0+8||x>DR.x1-8||y<DR.y0+12||y>DR.y1-6;
 DBG.level=()=>0;DBG.spawn=[384,748];DBG.paths=[[[-50,-50],[-60,-60]]];DBG.surface=()=>'stone';DBG.exits=[];
 const warp=(id,at,face)=>()=>startTrans(MAPS[id],at,face||'down',null,null);
 const skillPad=()=>document.getElementById('tc').classList.toggle('skill',!!dog.skills.borji);
-/* every debug action, grouped: the room lays them out in labelled rows and the Debug menu (` key or the DEBUG button) lists the same groups */
+/* every debug action, grouped: the Debug menu (` key or the DEBUG button) shows each group as a dropdown */
 const DBG_CATS=[
   {name:'Game',col:'#f2d24a',pads:[
     {label:'New Game',act:()=>dbgNewGame()},
@@ -6199,51 +6205,40 @@ const DBG_CATS=[
     {label:'Wandering Isles',act:warp('wander',[300,WI_H-16],'up')},
     {label:'Loop island',act:warp('wander',[300,758],'up')},
     {label:'Star stones',act:()=>{WI.mazeDone=true;warp('wander',[300,360],'up')()}}]}];
-/* room layout: each group gets a heading and rows of up to four pads */
-const PADS=[],DBG_HEAD=[];
-{let y=DR.y0+24;for(const c of DBG_CATS){const rows=Math.ceil(c.pads.length/4);DBG_HEAD.push({name:c.name,col:c.col,y,h:rows*32+16});
-  c.pads.forEach((p,i)=>{p.col=c.col;p.cat=c;p.x=384+((i%4)-1.5)*76;p.y=y+32+Math.floor(i/4)*32;PADS.push(p)});
-  y+=rows*32+24}}
-let padArmed=false;
 function dbgNewGame(){trans=null;switchMap(FOREST,FOREST.spawn,'right');Object.assign(dog,{mode:'lie',mt:10,bt:99,hp:dog.maxHp,dead:false,inv:0});
   intro.script=SCRIPT;intro.i=-1;intro.on=true;intro.t=0;intro.line=null;intro.w=0;startBanner=false;banner=null}
 function dbgHome(){intro.on=false;intro.line=null;dog.borji=null;dog.fall=null;dog.slide=null;dog.dead=false;dog.auto=null;CLF.focusOn=false;CAVERN.focusOn=false;startTrans(DBG,DBG.spawn,'up',null,()=>setMode('stand',3))}
-DBG.update=dt=>{if(trans||intro.on)return;const p=PADS.find(p=>Math.hypot(dog.x-p.x,(dog.y-p.y)*1.3)<11);
-  if(!p){padArmed=true;return}if(!padArmed)return;padArmed=false;sfx('coin');p.act()};
+/* the Debug Room is just a backdrop for the menu, which opens by itself whenever she arrives here */
+DBG.menuUp=false;DBG.onEnter=()=>{DBG.menuUp=false};
+DBG.update=dt=>{if(!DBG.menuUp&&!trans&&!intro.on){DBG.menuUp=true;dbgMenu(true)}};
 (function genDebug(){const g=DBG.ground.getContext('2d');
   g.fillStyle='#0c0a14';g.fillRect(0,0,WORLD_W,WORLD_H);
   for(let y=DR.y0;y<DR.y1;y+=8)for(let x=DR.x0;x<DR.x1;x+=8){g.fillStyle=((x+y)/8)%2?'#3a3560':'#2e2a50';g.fillRect(x,y,8,8)}
-  /* a darker band behind each group, so the rows read as sections */
-  for(const h of DBG_HEAD){g.fillStyle='rgba(12,10,22,0.35)';g.fillRect(DR.x0+6,h.y-3,DR.x1-DR.x0-12,h.h);g.fillStyle=h.col;g.fillRect(DR.x0+6,h.y-3,2,h.h)}
   g.fillStyle='#3a3454';g.fillRect(DR.x0,DR.y0,DR.x1-DR.x0,14);g.fillStyle='#4a4468';g.fillRect(DR.x0,DR.y0,DR.x1-DR.x0,2);
   g.fillStyle='#120e1e';g.fillRect(DR.x0-2,DR.y0-2,DR.x1-DR.x0+4,2);g.fillRect(DR.x0-2,DR.y1,DR.x1-DR.x0+4,2);g.fillRect(DR.x0-2,DR.y0,2,DR.y1-DR.y0);g.fillRect(DR.x1,DR.y0,2,DR.y1-DR.y0)})();
 DBG.post=(g,T)=>{
-  const t='DEBUG ROOM: step on a pad, or press ` for the menu. 9 returns here.';drawText(g,t,Math.round(384-textW(t)/2-camX)+1,DR.y0+4-camY+1,'#0e0a18');drawText(g,t,Math.round(384-textW(t)/2-camX),DR.y0+4-camY,'#e6dcff');
-  for(const h of DBG_HEAD){const X=Math.round(DR.x0+12-camX),Y=Math.round(h.y-camY);drawText(g,h.name.toUpperCase(),X+1,Y+1,'#0e0a18');drawText(g,h.name.toUpperCase(),X,Y,h.col)}
-  for(const p of PADS){const X=Math.round(p.x-camX),Y=Math.round(p.y-camY),on=Math.hypot(dog.x-p.x,(dog.y-p.y)*1.3)<11,pl=0.5+0.5*Math.sin(T*3+p.x),st=p.st?p.st():null;
-    ell(g,X,Y,13,5,'#120e1e');ell(g,X,Y,12,4,st===false?'#5a4a5a':p.col);ell(g,X,Y,10,3,'#1a1628');ell(g,X,Y,7,2,`rgba(255,255,255,${0.15+0.25*pl+(on?0.4:0)})`);
-    const lab=p.label+(st===null?'':st?': on':': off');
-    const w=textW(lab),lx=X-Math.round(w/2),ly=Y-17;g.fillStyle='rgba(14,10,24,0.75)';g.fillRect(lx-2,ly-1,w+4,9);drawText(g,lab,lx,ly,on?'#fff3d6':st?'#ffd27a':'#cfc4e8')}
-};
+  const t='DEBUG ROOM: pick from the menu (` or M reopens it). 9 returns here.';drawText(g,t,Math.round(384-textW(t)/2-camX)+1,DR.y0+4-camY+1,'#0e0a18');drawText(g,t,Math.round(384-textW(t)/2-camX),DR.y0+4-camY,'#e6dcff')};
 DBG.focus=()=>({x:dog.x,y:dog.y-45});
-/* Debug menu: the same actions as the pads, as a pop-up list (` or M toggles it, Esc closes) */
+/* Debug menu: every debug action, in one dropdown per group (` or M toggles it, Esc closes; it opens by itself in the Debug Room) */
 let dbgMenu=()=>{};
 if(DEBUG){const b=document.createElement('div');b.id='dbgb';b.textContent='DEBUG';document.body.appendChild(b);
   const m=document.createElement('div');m.id='dbgm';m.style.display='none';document.body.appendChild(m);
   const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
-  const warps=DBG_CATS.filter(c=>c.pads.length&&!['Game','Buffs','Story'].includes(c.name));
   let refresh=[];
   const run=p=>{dbgMenu(false);if(trans)return;shop=null;choice=null;sfx('coin');p.act();upd()};
   const upd=()=>refresh.forEach(f=>f());
   const x=el('button','x','x');x.onclick=()=>dbgMenu(false);m.appendChild(x);
-  m.appendChild(el('h4',null,'WARP TO'));
-  {const r=el('div','row'),sel=el('select');for(const c of warps){const og=document.createElement('optgroup');og.label=c.name;c.pads.forEach(p=>{const o=el('option',null,p.label);o.value=PADS.indexOf(p);og.appendChild(o)});sel.appendChild(og)}
-   const go=el('button',null,'Go');go.onclick=()=>run(PADS[+sel.value]);sel.ondblclick=go.onclick;r.append(sel,go);m.appendChild(r)}
-  for(const name of ['Buffs','Story','Game']){const c=DBG_CATS.find(c=>c.name===name);m.appendChild(el('h4',null,name.toUpperCase()));const r=el('div','row');
+  m.appendChild(el('h4',null,'DEBUG'));
+  /* each group is a dropdown: click its heading to open it (the others close), click an action to run it */
+  const cats=[];
+  for(const c of DBG_CATS){if(!c.pads.length)continue;const box=el('div','cat'),hd=el('button','hd','\u25b8 '+c.name.toUpperCase()),it=el('div','items');
+    box.style.setProperty('--c',c.col);
+    hd.onclick=()=>{const o=!box.classList.contains('open');for(const k of cats){k.box.classList.remove('open');k.hd.textContent='\u25b8 '+k.name}if(o){box.classList.add('open');hd.textContent='\u25be '+c.name.toUpperCase()}sfx('step','wood')};
     for(const p of c.pads){const bt=el('button',null,p.label);
       if(p.st){bt.onclick=()=>{sfx('coin');p.act();upd()};refresh.push(()=>bt.classList.toggle('on',!!p.st()))}else bt.onclick=()=>run(p);
-      r.appendChild(bt)}m.appendChild(r)}
-  m.appendChild(el('h4',null,'` or M opens this, Esc closes, 9 = Debug Room'));
+      it.appendChild(bt)}
+    box.append(hd,it);m.appendChild(box);cats.push({box,hd,name:c.name.toUpperCase()})}
+  m.appendChild(el('div','tip','` or M opens this, Esc closes, 9 = Debug Room'));
   dbgMenu=on=>{const o=on===undefined?m.style.display==='none':on;m.style.display=o?'block':'none';window.__dbgOpen=o;for(const k in keys)keys[k]=false;if(o)upd();else document.getElementById('c').focus()};
   b.onclick=()=>{audioInit();dbgMenu()}}
 
