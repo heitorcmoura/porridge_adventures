@@ -306,7 +306,7 @@ const VOICES={
   dad1:{w:'sine',f:330,b:320,d:0.07,v:0.04,every:1,echo:true,soft:true},
   dad2:{w:'sine',f:392,b:380,d:0.07,v:0.04,every:1,echo:true,soft:true},
   npc:{w:'triangle',f:520,b:500,d:0.035,v:0.03,every:1}};
-function voiceOf(who){if(!who)return VOICES.porridge;if(who==='voice')return VOICES.dad1;if(who==='WS'||(typeof WS!=='undefined'&&who===WS))return VOICES.spirit;
+function voiceOf(who){if(!who)return VOICES.porridge;if(who==='voice')return VOICES.gigi;   /* 'voice' is Gigi calling out unseen in her cave */if(who==='WS'||(typeof WS!=='undefined'&&who===WS))return VOICES.spirit;
   if(typeof GH1!=='undefined'&&who===GH1)return VOICES.dad1;if(typeof GH2!=='undefined'&&who===GH2)return VOICES.dad2;
   /* instanceof rather than class names, so a minified copy still knows who is speaking */
   const k=who instanceof Gigi?'gigi':who instanceof Greg?'greg':who instanceof Bryn?'bryn':who instanceof Fox?'keem':(who instanceof Loki||who instanceof LokiBoss)?'loki':null;return VOICES[k]||VOICES.npc}
