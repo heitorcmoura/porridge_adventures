@@ -61,6 +61,11 @@ Porridge waking on her dog bed in the living room with her two dads.
 
 - Astral Islands (`MM`): islands of meadow with four abandoned farmsteads, each different (`makeFarmhouse(v)`: 0 farmhouse, 1 barn, 2 stone cottage, 3 leaning house + silo; `MM_HOUSES`) joined by crystal floors
   over a night sky (`MMI` islands, `MMP` paths, `mmG` 0 sky / 1 grass / 2 crystal). Night tint is in `MM.post`.
+  The crystal walkways have jagged, shard-like edges (`mmJag`: the width along each side jumps every 7 px, precomputed in `MJ_D`/`MJ_W`; the plaza is the
+  polygon `MM_PLAZA`), are painted as faceted shards (`mmFacet`, seeds every `MM_FS` px), and glow and shimmer in `MM.post` (the mask `MM_CMASK`,
+  sweeping bands drawn through `MM_SHIM`, twinkling glints `MM_GLINT`). Each island hangs over a deep, layered rock underside with roots and glowing
+  crystal tips; the grass has glowing starbloom flowers (`MM_BLOOM`) and mossy stones. The farmhouses are extruded into 3D in `makeFarmhouse`
+  (roof top and a shaded right side; `fw` is the front's width, used for collisions), and the farm buildings get moonlight shading and an eastward shadow.
   Music: Journey. Enemy: `class MoonCrow` (sunglasses; looks up, gathers moonlight, aims, fires a beam; 3 hp; one at `MM_CROW`) and `class BoxBobcat` (boxing gloves; bounces, hops in zig-zag inside `BOB_AGGRO`, winds up crouched with a "!", then lunges with a jab and always a follow-up cross (`ext()` is arm reach); one at `MM_BOB`). Both show the usual red health pips above them once hurt; the bobcat has 4 hp.
   The map extends north (`MM_NY`): the first islands sit at the south, and walkways lead up to a farmstead island and two more islands beyond it.
   On the farmstead island, buildings have raised decks that Porridge can Borji Jump up to and between (`MM_ST`: granary, barn loft, shed roof, lookout tower, and a balcony on the north-east island).
@@ -84,6 +89,7 @@ Porridge waking on her dog bed in the living room with her two dads.
 
 ## Still to build
 - The rest of the Astral Islands: more of the north (the north-west island's track at the top is the way on) and the way to the final fight.
+  The Astral Islands lead up to the Meadows of Memory, where Bryn says Porridge must face the Wild Spirit (keep Bryn's line saying "Meadows of Memory").
 - Wild Spirit final boss: huge sprite filling much of the screen, platforms around it; Porridge can only
   hurt the head while powered up by random beef-liver pickups. Before the fight, the forest friends (Bryn,
   Gigi, Greg, Keem, Loki) rally behind her.

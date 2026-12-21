@@ -4236,13 +4236,13 @@ const RG_SPIRIT_TALK=[
   {who:'WS',say:'You have come a long way, little one.',f:()=>{dog.startle=false;WS.excl=0}},
   {who:'WS',say:'Through my woods. My rivers. My snow. I have watched every step.'},
   {say:"You're... the spirit Keem warned me about."},
-  {who:'WS',say:'The fox. He has lived in my woods for many winters. He is warm, and fed, and never alone.'},
-  {who:'WS',say:'Gigi. Greg. Bryn. Keem. Even Loki. They all love you already.'},
-  {who:'WS',say:'Those faces in the sky were only memories, Porridge. Memories fade.'},
-  {who:'WS',say:'Stay, and you will never be alone again. Your place is here.'},
+  {who:'WS',say:'Listen to the wind, little one. Smell the pine and the snow. Feel the earth under your paws.'},
+  {who:'WS',say:'You were wild long before you were anyone\'s. It is in your nature.'},
+  {who:'WS',say:'Those faces in the sky were only memories, Porridge. Memories fade. The wild does not.'},
+  {who:'WS',say:'Stop running. Your place is here, with me.'},
   {f:()=>{dog.face='down';setMode('sit',99)},w:1.6,lock:true},
   {say:'...They were more than memories. My dads are out there. I can feel it.'},
-  {who:'WS',say:'And if they are not? You would leave all of this to chase an echo?'},
+  {who:'WS',say:'And if they are not? You would leave the whole wild world to chase an echo?'},
   {f:()=>{dog.face='left';setMode('stand',99)},w:1.2,lock:true},
   {say:"I don't know where they are. But I know where I belong."},
   {f:()=>{sfx('bark');dogHappy()},w:0.6,lock:true},
@@ -4567,10 +4567,28 @@ function makeFarmhouse(v){
     P(-19+ln(80),78,8,30,'#5a4a3a');P(-16+ln(80),82,3,2,'#0c0a10');P(-15+ln(80),81,1,1,'#0c0a10');P(-12+ln(90),92,1,2,'#2a2a30');
     for(let y=26;y<108;y++){P(92,y,1,1,'#4a4a50');P(98,y,1,1,'#4a4a50');if(y%5===0)P(92,y,7,1,'#5a5a60')}}
   g.setTransform(1,0,0,1,0,0);
+  /* give the flat front real volume: extrude it back and up to the right (oblique view), so a roof top and a shaded side wall show.
+     The moon is up and to the left: tops catch its light, right sides fall into shade, the front darkens toward the ground and its
+     top-left edges get a rim of moonlight */
+  const DP=14,DY=DP>>1,W2=W+DP*2,H2=H+DY,S0=g.getImageData(0,0,W,H).data,c2=mk(W2,H2),g2=c2.getContext('2d'),im=g2.createImageData(W2,H2),D=im.data;
+  /* the main building is deep; things built on beside it are shallow; anything poking up above the roofline (a weathervane) is flat */
+  const dmax=(x,y)=>y<MG[2]?0:x<MG[0]||x>=MG[0]+SZ[0]?6:DP;
+  const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&S0[(y*W+x)*4+3]>0,col=(x,y)=>{const i=(y*W+x)*4;return[S0[i],S0[i+1],S0[i+2]]};
+  const put=(x,y,cl,k)=>{const i=(y*W2+x)*4;D[i]=Math.max(0,Math.min(255,cl[0]*k));D[i+1]=Math.max(0,Math.min(255,cl[1]*k));D[i+2]=Math.max(0,Math.min(255,cl[2]*k*1.04));D[i+3]=255};
+  for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){const sx=x-DP,sy=y-DY;
+    if(at(sx,sy)){const rim=(!at(sx-1,sy)||!at(sx,sy-1))?1.3:1,ao=sy>H-7?0.72+0.04*(H-1-sy):1,lr=1.06-0.2*(sx/W);put(x,y,col(sx,sy),rim*ao*lr);continue}
+    for(let k=1;k<=DP;k++){const px=sx-k,py=sy+Math.round(k/2);if(!at(px,py)||k>dmax(px,py))continue;
+      const top=!at(px,py-1),back=k===DP;let base,f;
+      if(top){/* a roof or a wall top seen from above: its material, in rows running back */
+        let q=py;for(let j=1;j<=3&&at(px,py+j);j++)q=py+j;base=col(px,q);f=(k%3===0?0.72:0.95)*(0.9+hash(px>>2,k)*0.18)}
+      else{/* a side wall in shade, boarded */
+        let q=px;for(let j=1;j<=3&&at(px-j,py);j++)q=px-j;base=col(q,py);f=(k%4===0?0.36:0.52)*(0.92+hash(k,py>>3)*0.14)}
+      if(back||k===dmax(px,py))f*=0.6;put(x,y,base,f);break}}
+  g2.putImageData(im,0,0);
   /* outline */
-  const im=g.getImageData(0,0,W,H),D=im.data,src=new Uint8Array(W*H);for(let i=0;i<W*H;i++)src[i]=D[i*4+3]>0?1:0;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(src[i])continue;if((x>0&&src[i-1])||(x<W-1&&src[i+1])||(y>0&&src[i-W])||(y<H-1&&src[i+W])){D[i*4]=14;D[i*4+1]=10;D[i*4+2]=16;D[i*4+3]=255}}
-  g.putImageData(im,0,0);return{img:c,W,H,by:H-3,...out}}
+  const im2=g2.getImageData(0,0,W2,H2),E=im2.data,src=new Uint8Array(W2*H2);for(let i=0;i<W2*H2;i++)src[i]=E[i*4+3]>0?1:0;
+  for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){const i=y*W2+x;if(src[i])continue;if((x>0&&src[i-1])||(x<W2-1&&src[i+1])||(y>0&&src[i-W2])||(y<H2-1&&src[i+W2])){E[i*4]=14;E[i*4+1]=10;E[i*4+2]=16;E[i*4+3]=255}}
+  g2.putImageData(im2,0,0);return{img:c2,W:W2,H:H2,by:H2-3,fw:W,...out}}
 
 WORLD_W=1120;WORLD_H=1240;
 const MM=newMap('meadows');MAPS.meadows=MM;useMap(MM);MM.name='Astral Islands';MM.noLeaves=true;MM.wind=0.03;
@@ -4604,7 +4622,20 @@ const mmWallTop=(s,x)=>{if(!s.bw)return s.yt-3;const n=vnoise(x*0.7,s.yt,5),brk=
   return Math.min(s.yt-3,s.yt-Math.round(s.bw*(brk?0.35:0.7+0.3*n)))};
 function mmIsle(x,y){for(const[cx,cy,rx,ry]of MMI){const a=((x-cx)/rx)**2+((y-cy)/ry)**2;if(a>1.5)continue;const n=(vnoise(x,y,22)-0.5)*0.5+(vnoise(x+70,y,7)-0.5)*0.12;if(a<1+n)return true}return false}
 /* the crystal floors: broad walkways along the paths, plus a crystal plaza between the first islands */
-function mmCrys(x,y){if(pathDist(x,y,MMP)<17+(vnoise(x,y,12)-0.5)*6)return true;return((x-575)/62)**2+((y-970)/44)**2<1}
+/* their edges are jagged: along each side of a walkway the width jumps between random values every few pixels and is joined
+   by straight lines, so the rim reads as broken shards of crystal rather than a smooth curve */
+const MM_PLAZA=Array.from({length:14},(_,i)=>{const a=i/14*TAU+(hash(i,71)-0.5)*0.3,r=0.78+hash(i,72)*0.42;return[575+Math.cos(a)*64*r,970+Math.sin(a)*46*r]});
+const MJ_D=new Float32Array(MM_W*MM_H).fill(1e9),MJ_W=new Float32Array(MM_W*MM_H);
+for(let pi=0;pi<MMP.length;pi++){const P=MMP[pi];let arc=0;
+  for(let i=0;i<P.length-1;i++){const[ax,ay]=P[i],[bx,by]=P[i+1],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy)||1;
+    for(let y=Math.max(0,Math.floor(Math.min(ay,by)-28));y<=Math.min(MM_H-1,Math.ceil(Math.max(ay,by)+28));y++)
+      for(let x=Math.max(0,Math.floor(Math.min(ax,bx)-28));x<=Math.min(MM_W-1,Math.ceil(Math.max(ax,bx)+28));x++){
+        const t=clamp(((x-ax)*dx+(y-ay)*dy)/(L*L),0,1),d=Math.hypot(x-ax-dx*t,y-ay-dy*t),j=y*MM_W+x;if(d>=MJ_D[j])continue;
+        const side=(dx*(y-ay)-dy*(x-ax))>0?1:0,u=(arc+t*L)/7,k=Math.floor(u),f=u-k,h=q=>hash(q+pi*977,side*31+5)*10-3;MJ_D[j]=d;MJ_W[j]=15+h(k)*(1-f)+h(k+1)*f}
+    arc+=L}}
+function mmJag(x,y){const j=y*MM_W+x;return MJ_D[j]<MJ_W[j]}
+function mmInPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function mmCrys(x,y){return mmJag(x,y)||Math.abs(x-575)<90&&Math.abs(y-970)<70&&mmInPoly(x,y,MM_PLAZA)}
 /* 0 sky, 1 grass, 2 crystal, 3 raised deck, 4 a building's front wall (slide down it), 5 the low side walls or railing round a deck, 6 a back wall */
 const MMG=new Uint8Array(MM_W*MM_H),MMS=new Uint8Array(MM_W*MM_H);
 for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++)MMG[y*MM_W+x]=mmIsle(x,y)?1:mmCrys(x,y)?2:0;
@@ -4616,7 +4647,7 @@ let mmGateHit=()=>false;   /* the arena's crystal walls (set up with the Scarecr
 MM.solid=(x,y)=>!mmW(x,y)||!mmW(x-4,y)||!mmW(x+4,y)||!mmW(x,y-3)||mmGateHit(x,y);
 MM.face=(x,y)=>mmG(x,y)===4;
 /* what a leap can't pass through: a farmhouse, a back wall, or the side of a raised deck (except hopping from one deck to another) */
-const mmTall=(x,y)=>MM_HOUSES.some(h=>Math.abs(x-h.x)<(h.W>>1)-6&&y>h.y-26&&y<h.y+3);
+const mmTall=(x,y)=>MM_HOUSES.some(h=>Math.abs(x-h.x)<(h.fw>>1)-6&&y>h.y-26&&y<h.y+3);
 /* a leap that would come down on a building's front wall lands somewhere sensible instead of sliding:
    going up, onto the roof if she nearly made it, otherwise on the ground in front; going down, straight onto the ground below */
 MM.aimFix=(x0,y0,tx,ty,dx,dy)=>{const v0=mmG(tx,ty);
@@ -4638,7 +4669,7 @@ const MM_HOUSES=[],MM_CROW=[400,980];
 const mmNearST=(x,y,m)=>MM_ST.some(s=>x>s.x0-m&&x<s.x1+m&&y>s.yt-s.bw-m*2&&y<s.yb+s.h+m);
 {const okP=(x,y,m)=>mmG(x,y)===1&&mmG(x-m,y)===1&&mmG(x+m,y)===1&&mmG(x,y-m*0.6)===1&&mmG(x,y+4)===1&&pathDist(x,y,MMP)>20&&!mmNearST(x,y,m+10);
  [[762,816,1],[708,1160,2],[436,900,0],[150,862,3]].forEach(([x,y,v])=>{const art=makeFarmhouse(v),h={x,y,...art};rocks.push(h);MM_HOUSES.push(h);
-   const hw=(h.W>>1)-10;for(let dx=-hw;dx<=hw;dx+=8)for(const dy of[-4,-14])colliders.push({x:x+dx,y:y+dy,r:6})});
+   const hw=(h.fw>>1)-10;for(let dx=-hw;dx<=hw;dx+=8)for(const dy of[-4,-14])colliders.push({x:x+dx,y:y+dy,r:6})});
  for(let i=0,n=0;i<1800&&n<18;i++){const x=rr(20,MM_W-20),y=rr(40,MM_H-10);if(!okP(x,y,16)||hitsCollider(x,y,30)||Math.hypot(x-MM_CROW[0],y-MM_CROW[1])<110||mmNearST(x,y,40)||(x>340&&x<740&&y>290&&y<560))continue;
    if(MM_HOUSES.some(h=>Math.abs(h.x-x)<(h.W>>1)+14&&y<h.y+16&&y>h.y-h.H))continue;addTree(x,y,rnd()<0.4);n++}
  for(let i=0,n=0;i<1800&&n<28;i++){const x=rr(20,MM_W-20),y=rr(40,MM_H-10);if(!okP(x,y,10)||hitsCollider(x,y,16))continue;const r=ri(7,10);const art=makeBush(r,rnd()<0.3);const b={x:Math.round(x),y:Math.round(y),r,...art};bushes.push(b);colliders.push({x:b.x,y:b.y-3,r:r-1});n++}
@@ -4729,6 +4760,15 @@ function mmPaintST(g,s,si){
   /* weeds and ivy at the foot of the wall, the wall meeting the ground */
   for(let x=X0;x<X1;x++){const ih=Math.floor(vnoise(x*1.3,si*17,7)*fh*0.5);for(let y=fy+fh-ih;y<fy+fh;y++)if(hash(x,y+si)<0.4)P(x,y,1,1,['#1e3a1c','#2c5226','#3e6a30'][Math.floor(hash(y,x)*3)])}
   P(X0,fy+fh-1,w,1,'#181416')}
+/* crystal facets: a jittered grid of seeds; every pixel belongs to its nearest seed. edge = distance to the border with the next shard,
+   up = whether that border lies toward the moon (up-left, drawn bright) or away (drawn dark), g = a gradient across the facet */
+const MM_FS=13;
+function mmSeed(cx,cy){return[(cx+0.15+hash(cx,cy*3+1)*0.7)*MM_FS,(cy+0.15+hash(cx*5+2,cy)*0.7)*MM_FS]}
+function mmFacet(x,y){const cx=Math.floor(x/MM_FS),cy=Math.floor(y/MM_FS);let d1=1e9,d2=1e9,s1=null,s2=null,k1=null;
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const sd=mmSeed(cx+i,cy+j),d=Math.hypot(x-sd[0],y-sd[1]);if(d<d1){d2=d1;s2=s1;d1=d;s1=sd;k1=[cx+i,cy+j]}else if(d<d2){d2=d;s2=sd}}
+  const h=hash(k1[0]*7+3,k1[1]*11+5),h2=hash(k1[0]+19,k1[1]+23),ang=h*TAU,g=clamp(0.5+((x-s1[0])*Math.cos(ang)+(y-s1[1])*Math.sin(ang))/MM_FS,0,1);
+  const ex=(s2[0]-s1[0]),ey=(s2[1]-s1[1]);return{h,h2,g,edge:(d2-d1)/2*1.4,up:ex+ey<0}}
+const MM_BLOOM=[],MM_GLINT=[],MM_CMASK=mk(MM_W,MM_H),MM_SHIM=mk(8,8);
 (function genMeadows(){const gc=MM.ground.getContext('2d'),img=gc.createImageData(MM_W,MM_H),D=img.data;
   const GR=[[34,66,34],[41,80,39],[50,94,45],[62,108,52],[78,126,60],[96,142,66]],DIRT=[[92,70,46],[106,82,54],[124,97,64],[142,113,76]],CRY=[[150,206,240],[156,226,214],[186,190,246]];
   const hex=(h,k)=>{const n=parseInt(h.slice(1),16);return[((n>>16)&255)*k,((n>>8)&255)*k,(n&255)*k].map(v=>Math.max(0,Math.min(255,Math.round(v))))};
@@ -4741,13 +4781,26 @@ function mmPaintST(g,s,si){
       let up=0,dn=0;for(let k=1;k<=4;k++){const vd=y+k>=MM_H?0:MMG[(y+k)*MM_W+x],vu=y-k<0?0:MMG[(y-k)*MM_W+x];if(!dn&&(vd===0||vd===2))dn=k;if(!up&&(vu===0||vu===2))up=k}
       if(up===1)c=[30,34,26];else if(up===2)c=[150,186,96];else if(up===3)c=[118,160,78];
       if(dn===1)c=[30,34,26];else if(dn===2)c=[104,148,70]}
-    else if(g===2){/* clear crystal panels: the night sky shows through */
+    else if(g===2){/* crystal: broken into faceted shards, each catching the light at its own angle; the night sky shows through */
       let e=0;for(const[ox,oy]of[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]]){const xx=x+ox,yy=y+oy;if(xx<0||yy<0||xx>=MM_W||yy>=MM_H||MMG[yy*MM_W+xx]===0){e=Math.abs(ox)+Math.abs(oy);break}}
-      const row=Math.floor(y/10),u=((x+row*11)%22+22)%22,v=((y%10)+10)%10,pid=hash(Math.floor((x+row*11)/22),row),pc=CRY[Math.floor(pid*3)];
-      if(e===1){c=[226,248,255];a=240}else if(e===2){c=[200,236,255];a=200}else if(u<1||v<1){c=[206,238,255];a=215}else if(((u-v*1.6)%22+22)%22<2.2){c=[244,252,255];a=150}else{c=pc;a=110+Math.round(pid*30)}}
-    else{/* under an island: its earthen face, then open sky */
-      let d=0;for(let k=1;k<=9;k++)if(y-k>=0&&MMG[(y-k)*MM_W+x]===1){d=k;break}
-      if(d){const n2=hash(x,y*3)*14,k3=d/9;c=[Math.round(78-k3*36+n2),Math.round(70-k3*32+n2),Math.round(74-k3*28+n2)];if(d>=8)c=[24,22,30];if(((x+Math.floor(y/3))%7)===0)c=c.map(q=>q-14)}else a=0}
+      const F=mmFacet(x,y),pc=CRY[Math.floor(F.h*3)],lit=0.62+F.h2*0.5+F.g*0.28;
+      if(e===1){c=[232,250,255];a=245}else if(e===2){c=[196,232,255];a=210}
+      else if(F.edge<1){c=F.up?[246,252,255]:[92,110,170];a=F.up?235:200}
+      else if(F.edge<2&&F.up){c=[214,240,255];a=190}
+      else{c=pc.map(q=>Math.min(255,Math.round(q*lit)));a=96+Math.round(F.h2*70+F.g*40);if(F.g>0.9&&hash(x,y)<0.5){c=[250,254,255];a=200}}}
+    else{/* under an island: a deep, jagged rock underside, layered, with roots and crystals hanging from it; under a walkway, the crystal's own thickness */
+      let d=0,t=0;for(let k=1;k<=44;k++){if(y-k<0)break;const v=MMG[(y-k)*MM_W+x];if(v){d=k;t=v;break}}
+      const dep=t===1?Math.round(12+vnoise(x*0.9,7,23)*22+vnoise(x*2.3,11,6)*10-(hash(x>>1,3)<0.12?0:4)):0;
+      if(t===2&&d<=5){const f=d/5;c=[Math.round(150-f*60),Math.round(200-f*80),255];a=Math.round(200-f*120);if(d===5||(x%9===0&&d>2))c=[90,110,190]}
+      else if(t>=3&&d<=6){c=[40,34,38];a=255}
+      else if(t===1&&d<=dep){const k3=d/dep,band=Math.floor((d+vnoise(x,3,9)*4)/4)%3,n2=hash(x,y*3)*12;
+        const base=[[86,74,82],[70,62,78],[96,84,86]][band];c=base.map((q,j)=>Math.round(q*(1-k3*0.55)+n2-(j===2?0:k3*8)));
+        if(d<=2)c=[52,40,34];else if(d<=4&&hash(x,y)<0.35)c=[70,54,40];
+        if(((x+Math.floor(y/3))%7)===0)c=c.map(q=>q-12);if(x%2===0&&hash(x,d)<0.04)c=c.map(q=>q+22);
+        /* the very tip of the deepest spurs: a glowing shard */
+        if(d>=dep-3&&dep>26&&hash(x>>2,5)<0.5)c=[150,210,255];if(d===dep)c=[24,22,32]}
+      else if(t===1&&d<=dep+10&&hash(x,9)<0.07){c=[60,48,36];a=hash(x,d)<0.8?255:0}   /* a hanging root */
+      else a=0}
     if(a===0){D[i+3]=0;continue}D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=a}
   /* each building throws a shadow onto the ground in front of it */
   for(const s of MM_ST)for(let y=s.yb+s.h;y<s.yb+s.h+7;y++)for(let x=s.x0-2;x<s.x1+2;x++){if(y>=MM_H||MMG[y*MM_W+x]!==1)continue;const i=(y*MM_W+x)*4,f=0.55+0.45*(y-s.yb-s.h)/7;D[i]*=f;D[i+1]*=f;D[i+2]*=f}
@@ -4756,11 +4809,34 @@ function mmPaintST(g,s,si){
   for(let i=0;i<6000;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y+1,'#264a24');P(x+2,y+1,'#264a24');P(x+1,y,'#6aa452');P(x+1,y+1,'#4e8a40')}
   const fl=['#f4f0e8','#f2d24a','#b58ad8','#ec86a4','#9ec8f0'];for(let i=0;i<1000;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y,fl[ri(0,4)]);P(x,y+1,'#2f6a2a')}
   /* broken-down fences: rails missing, posts leaning */
-  for(const h of MM_HOUSES){const hw=(h.W>>1)+12;for(let x=h.x-hw;x<=h.x+hw;x+=2){const y=h.y+16;if(!open(x,y)||Math.abs(x-h.x)<14)continue;const gap=vnoise(x,h.y,10)<0.4;if(!gap){P(x,y-4,'#6a5640');if(hash(x,h.y)<0.7)P(x,y-2,'#6a5640')}if(x%8===0&&hash(x,y)<0.8){gc.fillStyle='#4a3a28';const l=hash(x,y+1)<0.3?1:0;gc.fillRect(x,y-6,1,4);gc.fillRect(x+l,y-2,1,3)}}}
+  for(const h of MM_HOUSES){const hw=(h.fw>>1)+12;for(let x=h.x-hw;x<=h.x+hw;x+=2){const y=h.y+16;if(!open(x,y)||Math.abs(x-h.x)<14)continue;const gap=vnoise(x,h.y,10)<0.4;if(!gap){P(x,y-4,'#6a5640');if(hash(x,h.y)<0.7)P(x,y-2,'#6a5640')}if(x%8===0&&hash(x,y)<0.8){gc.fillStyle='#4a3a28';const l=hash(x,y+1)<0.3?1:0;gc.fillRect(x,y-6,1,4);gc.fillRect(x+l,y-2,1,3)}}}
   const sh=gc.getImageData(0,0,MM_W,MM_H),S=sh.data;const shade=(cx,cy,rx,ry,f)=>{for(let y=Math.floor(cy-ry);y<=cy+ry;y++){if(y<0||y>=MM_H)continue;for(let x=Math.floor(cx-rx);x<=cx+rx;x++){if(x<0||x>=MM_W)continue;const a=(x-cx)/rx,b=(y-cy)/ry;if(a*a+b*b>=1)continue;const i=(y*MM_W+x)*4;if(S[i+3]<255)continue;S[i]*=f;S[i+1]*=f;S[i+2]*=f*1.05}}};
   for(const t of trees)shade(t.x+7,t.y-5,t.r+4,t.r*0.78,0.62);for(const b of bushes)shade(b.x+2,b.y-1,b.r+2,b.r*0.45,0.66);for(const h of MM_HOUSES)shade(h.x+4,h.y-2,(h.W>>1)+4,8,0.6);
   gc.putImageData(sh,0,0);
-  MM_ST.forEach((st,i)=>mmPaintST(gc,st,i))})();
+  MM_ST.forEach((st,i)=>mmPaintST(gc,st,i));
+  /* moonlight on the farm buildings (the moon is up and to the left): a shadow thrown off to the east, the front wall bright on the
+     left and dim on the right, the right-hand side wall in shade, and the deck darker where it meets its walls */
+  for(const st of MM_ST){const x0=st.x0-4,x1=st.x1+4+Math.round(st.h*0.6),y0=st.yt-st.bw-4,y1=st.yb+st.h+8,w=x1-x0,h=y1-y0,im=gc.getImageData(x0,y0,w,h),Q=im.data;
+    const mul=(i,k)=>{Q[i]=Math.min(255,Q[i]*k);Q[i+1]=Math.min(255,Q[i+1]*k);Q[i+2]=Math.min(255,Q[i+2]*k*1.03)};
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=((y-y0)*w+(x-x0))*4,v=mmG(x,y),own=v>=3&&MMS[y*MM_W+x]===MM_ST.indexOf(st)+1;
+      if(own){const t=(x-st.x0)/(st.x1-st.x0);
+        if(v===4)mul(i,(1.12-0.3*t)*(y===st.yb?1.35:1));
+        else if(v===5)mul(i,x>st.x1-1?0.62:x<st.x0?1.18:1);
+        else if(v===6)mul(i,0.92-0.12*t);
+        else if(v===3){const nr=Math.min(x-st.x0,st.x1-1-x,y-st.yt);mul(i,(nr<3?0.72+nr*0.08:1)*(1.06-0.14*t))}}
+      else if(v===1||v===2){/* the shadow: the building's east side, pushed out along the moonlight */
+        const reach=Math.round(st.h*0.6),dx=x-(st.x1+3),top=st.yt-st.bw,bot=st.yb+st.h;if(dx>=0&&dx<reach&&y>top+dx*0.5&&y<bot)mul(i,0.46+0.4*dx/reach)}}
+    gc.putImageData(im,x0,y0)}
+  /* starblooms: little clusters of pale flowers that glow softly at night (their light is added in MM.post) */
+  for(let n=0,tries=0;n<70&&tries<4000;tries++){const x=ri(10,MM_W-10),y=ri(10,MM_H-10);if(!open(x,y)||hitsCollider(x,y,10)||MM_HOUSES.some(h=>Math.abs(x-h.x)<(h.W>>1)+4&&y<h.y+8&&y>h.y-h.H)||trees.some(t=>Math.abs(x-t.x)<t.r+8&&y<t.y+8&&y>t.y-80))continue;n++;
+    const col=['#e8f4ff','#a8e4ff','#c8b8ff'][n%3];for(let k=0;k<ri(4,8);k++){const fx=x+ri(-6,6),fy=y+ri(-4,4);if(!open(fx,fy))continue;
+      P(fx,fy+1,'#2a5a3a');P(fx,fy+2,'#2a5a3a');P(fx-1,fy,col);P(fx+1,fy,col);P(fx,fy-1,col);P(fx,fy,'#ffffff');MM_BLOOM.push({x:fx,y:fy,p:hash(fx,fy)*6,c:n%3})}}
+  /* mossy stones half sunk in the grass */
+  for(let n=0,tries=0;n<70&&tries<3000;tries++){const x=ri(10,MM_W-10),y=ri(10,MM_H-10);if(!open(x,y)||hitsCollider(x,y,8))continue;n++;const w=ri(2,4);
+    gc.fillStyle='#1c2a1c';gc.fillRect(x-w,y,w*2+1,2);gc.fillStyle='#6a6a78';gc.fillRect(x-w+1,y-2,w*2-1,2);gc.fillStyle='#8a8a98';gc.fillRect(x-w+1,y-2,w,1);gc.fillStyle='#3e6a30';gc.fillRect(x-w+1,y-2,Math.max(1,w-1),1)}
+  /* the crystal, as a mask for its shimmer, and the points where its facets catch the light */
+  const mc=MM_CMASK.getContext('2d'),mi=mc.createImageData(MM_W,MM_H);for(let i=0;i<MM_W*MM_H;i++)if(MMG[i]===2){mi.data[i*4]=mi.data[i*4+1]=mi.data[i*4+2]=255;mi.data[i*4+3]=255}mc.putImageData(mi,0,0);
+  for(let cy=0;cy*MM_FS<MM_H;cy++)for(let cx=0;cx*MM_FS<MM_W;cx++){const[sx,sy]=mmSeed(cx,cy);if(mmG(sx,sy)===2&&hash(cx,cy+9)<0.45)MM_GLINT.push({x:Math.round(sx+(hash(cx,cy+4)-0.5)*6),y:Math.round(sy+(hash(cx+3,cy)-0.5)*6),p:hash(cx+8,cy+8)*TAU,s:0.6+hash(cx+1,cy+2)*1.2})}})();
 /* the sky below and around the islands */
 const MM_AUR=[{y:40,c:'rgb(110,255,190)',a:0.9,v:9,p:0},{y:150,c:'rgb(170,120,255)',a:0.8,v:-6,p:2.1},{y:250,c:'rgb(90,220,255)',a:0.75,v:7,p:4.2},{y:330,c:'rgb(120,255,170)',a:0.7,v:-8,p:5.5}];
 const MM_STARS=Array.from({length:260},(_,i)=>({x:hash(i,41),y:hash(i,42),b:hash(i,43),p:hash(i,44)*6}));
@@ -4785,6 +4861,18 @@ MM.post=(g,T,DX,DY)=>{g.globalCompositeOperation='multiply';g.fillStyle='rgb(118
   const X=DX,Y=DY-8,gl=g.createRadialGradient(X,Y,0,X,Y,46);gl.addColorStop(0,'rgba(235,245,255,0.2)');gl.addColorStop(1,'rgba(235,245,255,0)');g.fillStyle=gl;g.fillRect(X-46,Y-46,92,92);
   for(const f of MM_FF){const fx=Math.round(f.x+Math.sin(T*f.s+f.p)*12-camX),fy=Math.round(f.y+Math.cos(T*f.s*0.7+f.p)*8-camY);if(fx<-4||fx>VW+4||fy<-4||fy>VH+4)continue;
     const a=0.5+0.5*Math.sin(T*3+f.p);g.fillStyle=`rgba(220,255,170,${a})`;g.fillRect(fx,fy,1,1);g.fillStyle=`rgba(220,255,170,${a*0.3})`;g.fillRect(fx-1,fy,3,1);g.fillRect(fx,fy-1,1,3)}
+  /* the crystal floors glow from within, and slow bands of light sweep across them */
+  if(MM_SHIM.width!==VW||MM_SHIM.height!==VH){MM_SHIM.width=VW;MM_SHIM.height=VH}
+  const sg=MM_SHIM.getContext('2d');sg.globalCompositeOperation='source-over';sg.clearRect(0,0,VW,VH);sg.drawImage(MM_CMASK,Math.round(camX),Math.round(camY),VW,VH,0,0,VW,VH);
+  sg.globalCompositeOperation='source-in';sg.fillStyle=`rgba(90,140,255,${0.16+0.05*Math.sin(T*1.3)})`;sg.fillRect(0,0,VW,VH);
+  sg.globalCompositeOperation='source-atop';const per=260,off=((T*38+camX+camY)%per+per)%per;
+  for(let c=-per+off-camX%2;c<VW+VH+per;c+=per)for(const[w,al]of[[22,0.08],[10,0.14],[3,0.22]]){sg.fillStyle=`rgba(210,240,255,${al})`;sg.beginPath();sg.moveTo(c-w,0);sg.lineTo(c+w,0);sg.lineTo(c+w-VH,VH);sg.lineTo(c-w-VH,VH);sg.closePath();sg.fill()}
+  g.drawImage(MM_SHIM,0,0);
+  for(const q of MM_GLINT){const X=Math.round(q.x-camX),Y=Math.round(q.y-camY);if(X<-3||Y<-3||X>VW+3||Y>VH+3)continue;const a=Math.pow(Math.max(0,Math.sin(T*q.s+q.p)),12);if(a<0.05)continue;
+    g.fillStyle=`rgba(255,255,255,${a})`;g.fillRect(X,Y,1,1);g.fillStyle=`rgba(200,235,255,${a*0.6})`;g.fillRect(X-2,Y,5,1);g.fillRect(X,Y-2,1,5)}
+  /* starblooms breathe light */
+  const BC=['230,245,255','150,220,255','190,170,255'];for(const f of MM_BLOOM){const X=Math.round(f.x-camX),Y=Math.round(f.y-camY);if(X<-3||Y<-3||X>VW+3||Y>VH+3)continue;
+    const a=0.35+0.3*Math.sin(T*1.6+f.p);g.fillStyle=`rgba(${BC[f.c]},${a})`;g.fillRect(X-1,Y,3,1);g.fillRect(X,Y-1,1,3);g.fillStyle=`rgba(${BC[f.c]},${a*0.25})`;g.fillRect(X-2,Y-2,5,5)}
   g.globalCompositeOperation='source-over';
   for(const e of enemies)if(e.glow)e.glow(g,T)};
 /* ---- the Boxing Bobcat: up on its hind legs in red boxing gloves, bouncing on its toes. It hops in close and throws jabs ---- */
@@ -5654,7 +5742,7 @@ const BRYN_LINES_1=[
   {who:'BRYN',say:'I fear that if you remain too long, it will possess you too.'},
   {say:'What do I do?'},
   {who:'BRYN',say:'You must return to where you first woke, Porridge.'},
-  {who:'BRYN',say:'And face the Wild Spirit itself, in the Astral Islands.'},
+  {who:'BRYN',say:'And face the Wild Spirit itself, in the Meadows of Memory.'},
   {who:'BRYN',say:'The way back lies beyond your reach.'},
   {who:'BRYN',say:'Take a little of an owl\'s lift. It will carry you where your paws cannot.'}];
 const BRYN_LINES_2=[
