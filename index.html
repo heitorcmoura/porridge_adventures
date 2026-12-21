@@ -417,6 +417,7 @@ function bjAim(x0,y0,dx,dy){let tx=x0+dx*BJ_D,ty=y0+dy*BJ_D;
   if(!bjOk(tx,ty)&&!isDrop(tx,ty)){let f=0;for(let d=BJ_D-2;d>0;d-=2)if(bjOk(x0+dx*d,y0+dy*d)){f=d;break}tx=x0+dx*f;ty=y0+dy*f}
   if(M.jumpBlock){const L=Math.hypot(tx-x0,ty-y0);for(let d=2;d<=L;d+=2)if(M.jumpBlock(x0,y0,tx,ty,x0+dx*d,y0+dy*d)){let f=0;for(let e=d-2;e>0;e-=2)if(bjOk(x0+dx*e,y0+dy*e)){f=e;break}tx=x0+dx*f;ty=y0+dy*f;break}}
   if(!bjOk(tx,ty)&&!(M.pit&&M.pit(tx,ty))){const a=bjLand(tx,ty,{x0,y0});if(a&&Math.hypot(a[0]-tx,a[1]-ty)<=BJ_ASSIST){tx=a[0];ty=a[1]}}
+  if(M.aimFix){const a=M.aimFix(x0,y0,tx,ty,dx,dy);if(a){tx=a[0];ty=a[1]}}
   return[tx,ty]}
 function startBorji(ix,iy){
   let dx,dy;if(ix||iy){const L=Math.hypot(ix,iy);dx=ix/L;dy=iy/L}else[dx,dy]=DIRV[dog.face];
@@ -466,11 +467,17 @@ function updateBorji(dt){
     b.sx+=ix/L*BJ_STEER*dt+(ease-1)*fa*b.dx;b.sy+=iy/L*BJ_STEER*dt+(ease-1)*fa*b.dy;
     /* forward: a little extra reach at most; back: brake hard; sideways: drift */
     let f=b.sx*b.dx+b.sy*b.dy,l=-b.sx*b.dy+b.sy*b.dx;f=clamp(f,-BJ_SMAX,12);l=clamp(l,-30,30);b.sx=f*b.dx-l*b.dy;b.sy=f*b.dy+l*b.dx}
-  const e=p*(2-p)*0.35+p*0.65,bx=b.x0+(b.x1-b.x0)*e,by=b.y0+(b.y1-b.y0)*e,wall=(x,y)=>M.solid(x,y)&&!(M.face&&M.face(x,y))&&!(M.pit&&(M.pit(x,y)||M.pit(x-6,y)||M.pit(x+6,y)||M.pit(x,y-6)||M.pit(x,y+6)));
-  if((b.sx||b.sy)&&wall(bx+b.sx,by+b.sy)&&!wall(bx,by)){let k=1;while(k>0&&wall(bx+b.sx*k,by+b.sy*k))k-=0.125;k=Math.max(0,k);b.sx*=k;b.sy*=k}
+  const e=p*(2-p)*0.35+p*0.65,bx=b.x0+(b.x1-b.x0)*e,by=b.y0+(b.y1-b.y0)*e,wall=(x,y)=>M.solid(x,y)&&!(M.face&&(M.face(x,y)||M.face(x,y-3)||M.face(x-4,y)||M.face(x+4,y)))&&!(M.pit&&(M.pit(x,y)||M.pit(x-6,y)||M.pit(x+6,y)||M.pit(x,y-6)||M.pit(x,y+6)));
+  /* in the last part of the leap, ease the steering toward the spot she'll really land on, so landing never snaps */
+  if(p>0.5){const ex=b.x1+b.sx,ey=b.y1+b.sy;let fix=M.aimFix?M.aimFix(b.x0,b.y0,ex,ey,b.dx,b.dy):null;
+    if(!fix&&!bjOk(ex,ey)&&!(M.pit&&M.pit(ex,ey))&&!isDrop(ex,ey)){let bd=1e9;for(let r=1.5;r<=BJ_ASSIST;r+=1.5)for(let a=0;a<TAU;a+=0.4){const px=ex+Math.cos(a)*r,py=ey+Math.sin(a)*r;if(r<bd&&bjOk(px,py)){bd=r;fix=[px,py]}}}
+    if(fix){const w=Math.min(1,dt*14);b.sx+=(fix[0]-ex)*w;b.sy+=(fix[1]-ey)*w}}
+  /* the largest share k of the steering offset that keeps clear of blocked: found by halving, so the edge is met smoothly */
+  const kMax=blk=>{if(!blk(1))return 1;let lo=0,hi=1;for(let i=0;i<8;i++){const m=(lo+hi)/2;if(blk(m))hi=m;else lo=m}return lo};
+  if((b.sx||b.sy)&&!wall(bx,by)){const k=kMax(k=>wall(bx+b.sx*k,by+b.sy*k));b.sx*=k;b.sy*=k}
   /* nor can steering carry her through anything the map says a leap can't pass (checked all along the way, so a thin wall can't be skipped) */
   if(M.jumpBlock&&(b.sx||b.sy)){const jb=k=>{const n=Math.ceil(Math.hypot(b.sx,b.sy)*k/1.5);for(let i=1;i<=n;i++){const q=k*i/n;if(M.jumpBlock(b.x0,b.y0,b.x1,b.y1,bx+b.sx*q,by+b.sy*q))return true}return false};
-    if(jb(1)){let k=1;while(k>0&&jb(k))k-=0.125;k=Math.max(0,k);b.sx*=k;b.sy*=k}}
+    const k=kMax(jb);b.sx*=k;b.sy*=k}
   dog.x=clamp(bx+b.sx,8,WORLD_W-8);dog.y=clamp(by+b.sy,16,WORLD_H-4);dog.z=(b.z0||0)*(1-p)+Math.sin(p*Math.PI)*(b.h||22);
   b.trail-=dt;if(b.trail<=0&&p<0.9){b.trail=0.035;addPart({x:dog.x+mr(-3,3),y:dog.y,z:dog.z+mr(4,12),vx:0,vy:0,vz:0,g:0,life:0.35,max:0.35,col:Math.random()<0.5?'#fff6c0':'#c8f0ff'})}
   if(p>=1&&M.faceDrop&&!bjOk(dog.x,dog.y)){let near=false;for(let r=2;r<=BJ_ASSIST&&!near;r+=1.5)for(let a=0;a<TAU;a+=0.4)if(bjOk(dog.x+Math.cos(a)*r,dog.y+Math.sin(a)*r)){near=true;break}
@@ -4457,10 +4464,13 @@ function makeFarmhouse(v){
     for(let i=0;i<10;i++)P(50+Math.floor(rn()*16),40+Math.floor(rn()*4),2,1,'#b8923e');
     /* great doors: the left hangs crooked from one hinge, the right lies fallen */
     P(30,58,56,46,'#0a080c');for(let i=0;i<10;i++)P(36+Math.floor(rn()*40),96+Math.floor(rn()*7),3,1,['#b8923e','#8a6a2a'][i%2]);
-    for(let y=0;y<44;y++){const off=Math.round(y*0.22);P(26+off,60+y,2,1,'#d8d0c0');P(28+off,60+y,24,1,sh('#8a3a2e',0.85+((y>>2)%2)*0.1));P(52+off,60+y,2,1,'#d8d0c0')}
-    for(let k=0;k<26;k++){P(30+Math.round(k*0.22*0.5)+k*0.9,62+k*1.6,2,1,'#d8d0c0')}
+    /* the left door has swung open: seen edge-on it's a narrow panel standing out from the wall, with its white trim and brace */
+    P(18,58,12,46,'#1a1214');P(19,59,10,44,sh('#8a3a2e',0.7));for(let y=59;y<103;y+=4)P(19,y,10,1,sh('#8a3a2e',0.55));
+    P(19,59,1,44,'#d8d0c0');P(28,59,1,44,'#d8d0c0');P(19,59,10,1,'#d8d0c0');P(19,102,10,1,'#d8d0c0');
+    for(let k=0;k<44;k++){P(19+Math.round(k*9/44),59+k,1,1,'#d8d0c0');P(28-Math.round(k*9/44),59+k,1,1,'#d8d0c0')}
+    P(30,58,2,46,'#4a4a50');for(const y of[64,96])P(29,y,3,2,'#3a3a40');
     P(60,100,46,4,sh('#8a3a2e',0.7));P(60,99,46,1,'#d8d0c0');
-    for(const[x,y]of[[14,64],[96,64]])win(x,y,8,10,x<50?'board':'dark');
+    for(const[x,y]of[[8,64],[96,64]])win(x,y,8,10,x<50?'board':'dark');
     ivy(6,24,60,104,0.5);ivy(92,110,80,104,0.35)}
   else if(v===2){/* the cottage: stone below, its roof half fallen in, a tall chimney still standing */
     const wy=40;roof(8,wy,10,90,2,98,'#5a5a3a',[[62,22,8],[82,30,10],[72,14,6]]);
@@ -4567,6 +4577,12 @@ MM.solid=(x,y)=>!mmW(x,y)||!mmW(x-4,y)||!mmW(x+4,y)||!mmW(x,y-3);
 MM.face=(x,y)=>mmG(x,y)===4;
 /* what a leap can't pass through: a farmhouse, a back wall, or the side of a raised deck (except hopping from one deck to another) */
 const mmTall=(x,y)=>MM_HOUSES.some(h=>Math.abs(x-h.x)<(h.W>>1)-6&&y>h.y-26&&y<h.y+3);
+/* a leap that would come down on a building's front wall lands somewhere sensible instead of sliding:
+   going up, onto the roof if she nearly made it, otherwise on the ground in front; going down, straight onto the ground below */
+MM.aimFix=(x0,y0,tx,ty,dx,dy)=>{if(mmG(tx,ty)!==4)return null;const s=MM_ST[MMS[Math.floor(ty)*MM_W+Math.floor(tx)]-1];if(!s)return null;
+  const x=clamp(tx,s.x0+5,s.x1-5),ok=(x,y)=>!MM.solid(x,y)&&!hitsCollider(x,y,5);
+  if(dy<0){if(ty-s.yb<=26&&ok(x,s.yb-3))return[x,s.yb-3];for(let y=s.yb+s.h+4;y<s.yb+s.h+20;y++)if(ok(tx,y))return[tx,y];return null}
+  for(let y=s.yb+s.h+4;y<s.yb+s.h+24;y++)if(ok(tx,y))return[tx,y];return null};
 MM.jumpBlock=(x0,y0,x1,y1,x,y)=>{if(mmTall(x,y))return true;const v=mmG(x,y);if(v===6)return true;
   if(v===5){if(mmG(x0,y0)!==3||mmG(x1,y1)!==3)return true;const a=MMS[Math.floor(y0)*MM_W+Math.floor(x0)],b=MMS[Math.floor(y1)*MM_W+Math.floor(x1)];return a===b}return false};
 MM.faceDrop=(x,y)=>{if(!MM.face(x,y))return null;for(let yy=Math.ceil(y);yy<MM_H-6;yy++)if(mmW(x,yy)&&mmW(x-4,yy)&&mmW(x+4,yy)&&mmW(x,yy-3)&&mmG(x,yy)!==3)return yy+4;return null};
@@ -4651,7 +4667,6 @@ function mmPaintST(g,s,si){
     const dw=12,dx=cx-dw;door(dx,fy+5,dw*2,false);
     for(let y=fy+5;y<fy+fh;y++){const t=(y-fy-5)/(fh-5);P(dx+dw+1,y,dw-1,1,sh(W,0.85+((y>>2)%2)*0.08));P(dx+dw+1+Math.round(t*(dw-3)),y,2,1,'#d8d0c0');P(dx+dw*2-2-Math.round(t*(dw-3)),y,2,1,'#d8d0c0')}
     P(dx+dw,fy+5,1,fh-5,'#d8d0c0');P(dx+dw*2-1,fy+5,1,fh-5,'#d8d0c0');P(dx-1,fy+4,dw*2+2,1,'#d8d0c0');
-    for(let y=0;y<fh-6;y++)P(dx-3-Math.round(y*0.2),fy+6+y,2,1,sh(W,0.75));
     for(let i=0;i<8;i++)P(dx+1+Math.floor(rn()*(dw-2)),fy+fh-2-Math.floor(rn()*3),2,1,['#b8923e','#8a6a2a'][i%2]);
     win(X0+8,fy+8,7,8,'board');win(X1-15,fy+8,7,8,'dark');P(X0+3,fy+3,w-6,1,'#d8d0c0')}
   else if(s.k==='granary'){/* clapboard on a stone footing, a hatch and a vent */
