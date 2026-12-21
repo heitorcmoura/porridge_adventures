@@ -50,7 +50,8 @@ Porridge waking on her dog bed in the living room with her two dads.
   aurora + crystal bridge (`RG_XB`..`RG_XE`), memories in the sky (`MEM_ART`, `rgMemories`), then the
   illusion ends into a natural night (`K_RET`). The west end is blocked until the Meadows of Memory exists.
 - Wild Spirit, first appearance: just past the west end of the crystal bridge, at night, he materializes in the sky
-  (`rgSpirit`; his look, a hulking spined wolf-beast, is `beast` inside `wsPaint`; breathing idle) and speaks (`RG_SPIRIT_TALK`, `rgSpiritScene`). `RG.spiritMet`
+  (`rgSpirit`; his look, a spined wolf-beast face on in a mantle of leaves, fading below the waist, is
+  `spirit` inside `wsPaint`; breathing idle) and speaks (`RG_SPIRIT_TALK`, `rgSpiritScene`). `RG.spiritMet`
   is saved; after the scene he stays in the sky. His speech box sits beside him (`WS.sky` in `drawDialogue`).
 
 ## Still to build
