@@ -4325,7 +4325,7 @@ function wsExcl(g,dt){if(!WS.excl)return;WS.excl+=dt;const X=Math.round(dog.x-ca
 const MCROW_SEE=150,MCROW_LEN=420;
 class MoonCrow{
   constructor(x,y){Object.assign(this,{hx:x,hy:y,r:9});this.reset()}
-  reset(){Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:3,maxHp:3,dead:false,deathT:0,flip:dog.x<this.hx,state:'idle',t:mr(0.6,1.4),a:Math.random()*10,flash:0,ch:0,moon:0,aim:[1,0],beam:null,hop:null,look:0})}
+  reset(){if(this.dead)return;Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:3,maxHp:3,dead:false,deathT:0,flip:dog.x<this.hx,state:'idle',t:mr(0.6,1.4),a:Math.random()*10,flash:0,ch:0,moon:0,aim:[1,0],beam:null,hop:null,look:0})}
   get high(){return this.z>12}
   update(dt){this.a+=dt;this.flash=Math.max(0,this.flash-dt);if(this.beam){this.beam.t+=dt;if(this.beam.t>0.5)this.beam=null}
     if(this.dead){this.deathT+=dt;return}if(intro.on||trans)return;
@@ -4382,7 +4382,7 @@ class MoonCrow{
       if(lk){R(hx-5,hy-7,14,1,FR);R(hx-4,hy-6,6,4,RIM);R(hx+3,hy-6,6,4,RIM);R(hx-3,hy-6,4,3,LG);R(hx+4,hy-6,4,3,LG);R(hx-3,hy-6,1,1,W);R(hx+4,hy-6,1,1,W)}
       else{R(hx-5,hy-3,15,1,FR);R(hx-4,hy-2,6,5,RIM);R(hx+3,hy-2,7,5,RIM);R(hx+2,hy-1,1,1,RIM);R(hx-6,hy-2,2,1,FR);
         R(hx-3,hy-2,4,4,LG);R(hx+4,hy-2,5,4,LG);R(hx-3,hy-2,1,1,ch>0.05?W:'#7a7a9a');R(hx+4,hy-2,1,1,ch>0.05?W:'#7a7a9a');R(hx-2,hy-1,1,1,ch>0.05?W:'#3a3a52');R(hx+5,hy-1,1,1,ch>0.05?W:'#3a3a52')}
-    },this.flash>0?'#ffffff':null)}
+    },this.flash>0?'#ffffff':null);if(this.hp<this.maxHp)for(let i=0;i<this.maxHp;i++){g.fillStyle='#1a1418';g.fillRect(X-this.maxHp*2+i*4,Y-36,4,4);g.fillStyle=i<this.hp?'#e8485a':'#4a3038';g.fillRect(X-this.maxHp*2+1+i*4,Y-35,2,2)}}
   /* light effects, drawn over the night tint */
   glow(g,T){if(this.dead)return;const X=Math.round(this.x-camX),Y=Math.round(this.y-camY-this.z);g.globalCompositeOperation='lighter';
     if(this.moon>0){const a=this.moon,cx=X+(this.flip?-6:6),top=0,bot=Y-28;const gr=g.createLinearGradient(0,top,0,bot);gr.addColorStop(0,`rgba(190,220,255,0)`);gr.addColorStop(1,`rgba(190,220,255,${0.4*a})`);
@@ -4564,7 +4564,7 @@ MM.post=(g,T,DX,DY)=>{g.globalCompositeOperation='multiply';g.fillStyle='rgb(118
 const BOB_AGGRO=105;
 class BoxBobcat{
   constructor(x,y){Object.assign(this,{hx:x,hy:y,r:8});this.reset()}
-  reset(){Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:3,maxHp:3,dead:false,deathT:0,flip:Math.random()<0.5,cross:false,dur:0.22,state:'idle',t:mr(0.5,1.5),a:Math.random()*10,flash:0,hop:null,dir:[1,0],hit:false,combo:0,strafe:Math.random()<0.5?1:-1})}
+  reset(){if(this.dead)return;Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:4,maxHp:4,dead:false,deathT:0,flip:Math.random()<0.5,cross:false,dur:0.22,state:'idle',t:mr(0.5,1.5),a:Math.random()*10,flash:0,hop:null,dir:[1,0],hit:false,combo:0,strafe:Math.random()<0.5?1:-1})}
   get high(){return this.z>12}
   hopTo(tx,ty,dur,h){const dx=tx-this.x,dy=ty-this.y;this.hop={vx:dx/dur,vy:dy/dur,t:0,dur,h};if(Math.abs(dx)>1)this.flip=dx<0}
   update(dt){this.a+=dt;this.flash=Math.max(0,this.flash-dt);if(this.dead){this.deathT+=dt;return}if(intro.on||trans)return;
@@ -4645,7 +4645,8 @@ class BoxBobcat{
       for(const[dy,l]of[[-3,8],[0,12],[3,7]])g.fillRect(fs>0?gx-6-l:gx+6,gy+dy,l,1);
       if(e>0.9){const cx=gx+fs*5;g.fillStyle='#fff2b0';g.fillRect(cx-1,gy-4,2,9);g.fillRect(cx-4,gy-1,9,2);g.fillStyle='#ffffff';g.fillRect(cx-2,gy-2,4,4);g.fillStyle='#ffd040';
         for(const[ox,oy]of[[-4,-4],[3,-4],[-4,3],[3,3]])g.fillRect(cx+ox,gy+oy,1,1)}}
-    if(wind&&Math.floor(this.t*20)%2){g.fillStyle='#1e1630';g.fillRect(X-1,Y-38,3,7);g.fillRect(X-1,Y-30,3,3);g.fillStyle='#ff6a5a';g.fillRect(X,Y-37,1,5);g.fillRect(X,Y-29,1,1)}}}
+    if(this.hp<this.maxHp)for(let i=0;i<this.maxHp;i++){g.fillStyle='#1a1418';g.fillRect(X-this.maxHp*2+i*4,Y-38,4,4);g.fillStyle=i<this.hp?'#e8485a':'#4a3038';g.fillRect(X-this.maxHp*2+1+i*4,Y-37,2,2)}
+    if(wind&&Math.floor(this.t*20)%2){g.fillStyle='#1e1630';g.fillRect(X-1,Y-48,3,7);g.fillRect(X-1,Y-40,3,3);g.fillStyle='#ff6a5a';g.fillRect(X,Y-47,1,5);g.fillRect(X,Y-39,1,1)}}}
 /* one Moon Crow in the central meadow, one Boxing Bobcat on the south island by the cottage */
 const MM_BOB=[748,446];
 MM.enemies.push(new MoonCrow(...MM_CROW),new BoxBobcat(...MM_BOB));
