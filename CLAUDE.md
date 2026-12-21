@@ -43,6 +43,8 @@ Porridge waking on her dog bed in the living room with her two dads.
 - Scenes / dialogue: `startScene([...steps])`. A step can have `say`, `who` (speaker; omit for Porridge),
   `f` (function to run), `w` (wait seconds), `lock` (can't be skipped).
 - Sound effects: `sfx('name')` - a synthesizer switch statement (`case 'bark'` etc.).
+- Dialogue blips: each letter that types out plays a blip in the speaker's voice (`VOICES`, `voiceOf(who)`, `blip(V)` near `updateIntro`):
+  Porridge, Gigi (sleepy), Greg, Bryn (gentle), Keem, Loki, the Wild Spirit (deep, echoing), the dads, and a default. Tune a voice by editing its entry.
 - Music: `MUSIC` and `MAP_MUSIC` near "==== music ====". `musicTargets()` decides which track plays.
 - Saving: `saveGame()` / `loadGame()` (localStorage, autosaves on map change and every 8 s).
   A title screen (Continue / New Game) appears only when a save exists and DEBUG is off.
@@ -65,27 +67,23 @@ Porridge waking on her dog bed in the living room with her two dads.
   polygon `MM_PLAZA`), are painted as faceted shards (`mmFacet`, seeds every `MM_FS` px), and glow and shimmer in `MM.post` (the mask `MM_CMASK`,
   sweeping bands drawn through `MM_SHIM`, twinkling glints `MM_GLINT`). Each island hangs over a deep, layered rock underside with roots and glowing
   crystal tips; the grass has glowing starbloom flowers (`MM_BLOOM`) and mossy stones. The farmhouses are extruded into 3D in `makeFarmhouse`
-  (roof top and a shaded right side; `fw` is the front's width, used for collisions), and the farm buildings get moonlight shading and an eastward shadow.
+  (roof top and a shaded right side; `fw` is the front's width, used for collisions).
   Music: Journey. Enemy: `class MoonCrow` (sunglasses; looks up, gathers moonlight, aims, fires a beam; 3 hp; one at `MM_CROW`) and `class BoxBobcat` (boxing gloves; bounces, hops in zig-zag inside `BOB_AGGRO`, winds up crouched with a "!", then lunges with a jab and always a follow-up cross (`ext()` is arm reach); one at `MM_BOB`). Both show the usual red health pips above them once hurt; the bobcat has 4 hp.
   The map extends north (`MM_NY`): the first islands sit at the south, and walkways lead up to a farmstead island and two more islands beyond it.
-  On the farmstead island, buildings have raised decks that Porridge can Borji Jump up to and between (`MM_ST`: granary, barn loft, shed roof, lookout tower, and a balcony on the north-east island).
-  The buildings are staggered, not in a row. Each has a deck (grid value 3), a front wall facing south (4, `MM.face`; landing on it slides her down via `MM.faceDrop`),
-  low side walls or a railing (5) and what's left of a back wall (6, its ragged top is `mmWallTop`); `mmPaintST` paints them. Treats and crates sit on top.
-  `MM.jumpBlock` keeps leaps honest: a jump can't pass through a farmhouse (`mmTall`), a closed arena gate, or another building's rim or back wall;
-  a leap that starts or ends on a deck may cross that deck's own rim from any side (`MM.leapThru` lets midair steering sail over low rims and back walls),
-  and a leap aimed at a rim or back wall lands on the nearest bit of deck (`MM.aimFix`). The engine's `bjAim` applies `M.jumpBlock` to the leap and to midair steering, and aims a leap that would land just
-  off solid ground at the spot it settles on (no snap on landing). `MM.aimFix` turns a leap that would hit a building's front wall into a landing:
-  going up, onto the roof if she nearly made it (else on the ground in front); going down, straight onto the ground (no slide).
-  In the last half of any leap, steering eases toward where she will really land; steering clamps use `kMax` (smooth, by halving),
-  and the midair wall test ignores the solid margin beside a face, which used to make her stall mid-jump near buildings. It does stop steering at colliders
-  (houses, trees), so she no longer lands inside one and gets shoved out.
+  The middle of the farmstead island has a pond (`MM_POND`, grid value 7, solid water with lily pads, reeds and a moving moon reflection in `MM.post`)
+  ringed by trees on its far side. `MM.jumpBlock` stops a leap passing through a farmhouse (`mmTall`) or a closed arena gate.
+  Engine notes for Borji Jump (all maps): `bjAim` applies `M.jumpBlock` to the leap and to midair steering, and aims a leap that would land just off solid
+  ground at the spot it settles on. In the last half of any leap, steering eases toward where she will really land; steering clamps use `kMax`
+  (smooth, by halving); the midair wall test ignores the solid margin beside a cliff face and stops steering at colliders. Optional map hooks:
+  `M.aimFix`, `M.leapThru`, `M.faceDrop`.
   The farmhouses have add-ons drawn in the margins of `makeFarmhouse` (lean-to and woodpile, weathervane and cart wheel, well, outhouse and silo ladder).
   An aurora ripples through the sky below the islands (`MM_AUR`, in `MM.back`). A second bobcat guards the north-west island (`MM_BOB2`);
   two more crows and two more bobcats sit on emptier islands (pushed after `MM_SC` in `MM.enemies`). The four farmhouses (`MM_HOUSES`) sit clear of the paths.
   Farmstead arena: stepping into the middle of the farmstead island (`MMA.inArena`) raises crystal gates on every walkway (`MMA.gates`, found from `MMP`;
   `mmGateHit` makes them solid; Porridge is eased out of one if she is knocked into it) and wakes the mini-boss `class Scarecrow` (`MM_SC`, 10 hp, pips only):
   a pumpkin-headed scarecrow that pogo-hops toward her, then rotates spin attack (ends dizzy, the time to hit him), tossing burning straw at ringed spots,
-  and burrowing to pop up under her. Beating him sets `MM.arenaDone` (saved), shatters the gates and drops treats.
+  and burrowing to pop up under her. The burning straw has flickering flames, glowing embers (`this.embers`) and small fires where it lands (`this.fires`),
+  all drawn in his `glow()`. Beating him sets `MM.arenaDone` (saved), shatters the gates and drops treats.
 
 ## Still to build
 - The rest of the Astral Islands: more of the north (the north-west island's track at the top is the way on) and the way to the final fight.

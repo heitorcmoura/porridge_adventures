@@ -292,9 +292,38 @@ function introNext(){
 }
 function startScene(sc){intro.script=sc;intro.i=-1;intro.on=true;intro.line=null;intro.w=0;introNext()}
 function introSkip(){const L=intro.line;if(!L){if(!intro.lock)intro.w=0;return}if(L.lt<L.typed)L.lt=L.typed;else{L.lt=L.end;if(L.end===Infinity)introNext()}}
+const typedN=L=>{let n=0;while(n<L.times.length&&L.times[n]<=L.lt)n++;return n};
+/* dialogue voices: each speaker's text blips with its own little sound.
+   w: waveform, f: pitch, b: pitch at the end of the blip, d: length, v: volume, every: blip on every nth letter, echo: through the cave echo */
+const VOICES={
+  porridge:{w:'square',f:740,b:700,d:0.028,v:0.016,every:1},
+  gigi:{w:'sine',f:250,b:205,d:0.11,v:0.05,every:2,soft:true},            /* drowsy, slow and low */
+  greg:{w:'triangle',f:300,b:270,d:0.05,v:0.04,every:1,knock:true},
+  bryn:{w:'sine',f:900,b:860,d:0.05,v:0.035,every:1,soft:true},           /* gentle */
+  keem:{w:'triangle',f:560,b:600,d:0.03,v:0.035,every:1,nasal:true},
+  loki:{w:'square',f:620,b:760,d:0.03,v:0.014,every:1},
+  spirit:{w:'sine',f:96,b:80,d:0.16,v:0.09,every:2,echo:true,deep:true},  /* deep and reverberating */
+  dad1:{w:'sine',f:330,b:320,d:0.07,v:0.04,every:1,echo:true,soft:true},
+  dad2:{w:'sine',f:392,b:380,d:0.07,v:0.04,every:1,echo:true,soft:true},
+  npc:{w:'triangle',f:520,b:500,d:0.035,v:0.03,every:1}};
+function voiceOf(who){if(!who)return VOICES.porridge;if(who==='voice')return VOICES.dad1;if(who==='WS'||(typeof WS!=='undefined'&&who===WS))return VOICES.spirit;
+  if(typeof GH1!=='undefined'&&who===GH1)return VOICES.dad1;if(typeof GH2!=='undefined'&&who===GH2)return VOICES.dad2;
+  /* instanceof rather than class names, so a minified copy still knows who is speaking */
+  const k=who instanceof Gigi?'gigi':who instanceof Greg?'greg':who instanceof Bryn?'bryn':who instanceof Fox?'keem':(who instanceof Loki||who instanceof LokiBoss)?'loki':null;return VOICES[k]||VOICES.npc}
+function blip(V){if(!SND.ctx||SND.ctx.state!=='running')return;const c=SND.ctx,t=c.currentTime,j=1+(Math.random()-0.5)*(V.deep?0.06:0.1),out=V.echo?SND.cave:SND.master;
+  const one=(type,f0,f1,d,vol)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+(V.soft||V.deep?0.012:0.003));g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    let node=o;if(V.soft||V.deep){const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=V.deep?420:1800;o.connect(fl);node=fl}node.connect(g);g.connect(out);o.start(t);o.stop(t+d+0.05)};
+  one(V.w,V.f*j,V.b*j,V.d,V.v);
+  if(V.deep){one('triangle',V.f*j*2,V.b*j*2,V.d*0.8,V.v*0.4);one('sine',V.f*j*0.5,V.b*j*0.5,V.d*1.2,V.v*0.6)}
+  if(V.nasal)one('square',V.f*j*1.5,V.b*j*1.5,V.d*0.7,V.v*0.25);
+  if(V.knock)nz(0.025,V.v*0.5,'bandpass',900*j,2)}
 function updateIntro(dt){
   intro.t+=dt;if(!intro.on)return;const L=intro.line;
-  if(L){L.lt+=dt;if(L.lt>=L.end)introNext()}else{intro.w-=dt;if(intro.w<=0)introNext()}
+  if(L){const n0=typedN(L);L.lt+=dt;const n1=typedN(L);
+    /* a little blip for each letter as it appears, in the speaker's own voice (none when a line is skipped ahead) */
+    if(n1>n0&&n1-n0<=3){const ch=L.text[n1-1];if(/[A-Za-z0-9]/.test(ch)){const v=voiceOf(L.who);L.bn=(L.bn||0)+1;if(L.bn%v.every===0)blip(v)}}
+    if(L.lt>=L.end)introNext()}else{intro.w-=dt;if(intro.w<=0)introNext()}
 }
 const FONT={
   'W':'#...#,#...#,#...#,#.#.#,#.#.#,.#.#.,.....','I':'###,.#.,.#.,.#.,.#.,###,...','D':'###.,#..#,#..#,#..#,#..#,###.,....',
@@ -4238,8 +4267,8 @@ const RG_SPIRIT_TALK=[
   {say:"You're... the spirit Keem warned me about."},
   {who:'WS',say:'Listen to the wind, little one. Smell the pine and the snow. Feel the earth under your paws.'},
   {who:'WS',say:'You were wild long before you were anyone\'s. It is in your nature.'},
-  {who:'WS',say:'Those faces in the sky were only memories, Porridge. Memories fade. The wild does not.'},
-  {who:'WS',say:'Stop running. Your place is here, with me.'},
+  {who:'WS',say:'Memories fade, Porridge. The wild does not.'},
+  {who:'WS',say:'Stop running. Your place is here, with us.'},
   {f:()=>{dog.face='down';setMode('sit',99)},w:1.6,lock:true},
   {say:'...They were more than memories. My dads are out there. I can feel it.'},
   {who:'WS',say:'And if they are not? You would leave the whole wild world to chase an echo?'},
@@ -4608,18 +4637,9 @@ const MMP=[[[MM_W+14,MM_PY],[1010,942],[900,930],[800,876],[720,854],[612,902],[
   /* a farm track through the farmstead, joining the walkways */
   [[540,590],[548,500],[600,462],[720,470]],[[548,500],[470,470],[376,480]]];
 MM.paths=MMP;
-/* the farmstead: lofts, rooftops and a lookout tower that Porridge can jump up onto and between, set at odd angles to each other.
-   Each is a raised deck (x0..x1, yt..yb) standing h pixels above the ground, with its front wall facing south and what is left
-   of its back wall (up to bw tall) behind it. The only way up or down is over the front wall. */
-const MM_ST=[
-  {x0:392,x1:444,yt:402,yb:426,h:24,bw:14,k:'granary'},
-  {x0:466,x1:556,yt:336,yb:384,h:34,bw:20,k:'barn'},
-  {x0:590,x1:642,yt:410,yb:434,h:18,bw:10,k:'shed'},
-  {x0:572,x1:608,yt:300,yb:326,h:46,bw:0,k:'tower'},
-  {x0:858,x1:930,yt:206,yb:232,h:30,bw:16,k:'house'}];
-/* the ragged top of a back wall, per column */
-const mmWallTop=(s,x)=>{if(!s.bw)return s.yt-3;const n=vnoise(x*0.7,s.yt,5),brk=vnoise(x*0.31+s.x0,s.yt*0.5,9)<0.25;
-  return Math.min(s.yt-3,s.yt-Math.round(s.bw*(brk?0.35:0.7+0.3*n)))};
+/* the pond on the farmstead island, ringed by trees: an uneven oval (cx, cy, rx, ry) */
+const MM_POND={x:512,y:362,rx:46,ry:23};
+const mmPondIn=(x,y)=>{const a=((x-MM_POND.x)/MM_POND.rx)**2+((y-MM_POND.y)/MM_POND.ry)**2;return a<1+(vnoise(x*1.3,y*1.3,9)-0.5)*0.35};
 function mmIsle(x,y){for(const[cx,cy,rx,ry]of MMI){const a=((x-cx)/rx)**2+((y-cy)/ry)**2;if(a>1.5)continue;const n=(vnoise(x,y,22)-0.5)*0.5+(vnoise(x+70,y,7)-0.5)*0.12;if(a<1+n)return true}return false}
 /* the crystal floors: broad walkways along the paths, plus a crystal plaza between the first islands */
 /* their edges are jagged: along each side of a walkway the width jumps between random values every few pixels and is joined
@@ -4636,37 +4656,22 @@ for(let pi=0;pi<MMP.length;pi++){const P=MMP[pi];let arc=0;
 function mmJag(x,y){const j=y*MM_W+x;return MJ_D[j]<MJ_W[j]}
 function mmInPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
 function mmCrys(x,y){return mmJag(x,y)||Math.abs(x-575)<90&&Math.abs(y-970)<70&&mmInPoly(x,y,MM_PLAZA)}
-/* 0 sky, 1 grass, 2 crystal, 3 raised deck, 4 a building's front wall (slide down it), 5 the low side walls or railing round a deck, 6 a back wall */
-const MMG=new Uint8Array(MM_W*MM_H),MMS=new Uint8Array(MM_W*MM_H);
-for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++)MMG[y*MM_W+x]=mmIsle(x,y)?1:mmCrys(x,y)?2:0;
-MM_ST.forEach((s,i)=>{for(let x=s.x0-3;x<s.x1+3;x++){const top=mmWallTop(s,x);for(let y=top;y<s.yb+s.h;y++){const j=y*MM_W+x,inX=x>=s.x0&&x<s.x1;
-  MMG[j]=y<s.yt?(s.bw?6:5):y>=s.yb?4:inX?3:5;MMS[j]=i+1}}});
+/* 0 sky, 1 grass, 2 crystal, 7 pond water */
+const MMG=new Uint8Array(MM_W*MM_H);
+for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++)MMG[y*MM_W+x]=mmIsle(x,y)?(mmPondIn(x,y)?7:1):mmCrys(x,y)?2:0;
 const mmG=(x,y)=>{x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||y>=MM_H)return 0;if(x>=MM_W)return Math.abs(y-MM_PY)<30?1:0;return MMG[y*MM_W+x]};
-const mmW=(x,y)=>{const v=mmG(x,y);return v===1||v===2||v===3};
+const mmW=(x,y)=>{const v=mmG(x,y);return v===1||v===2};
 let mmGateHit=()=>false;   /* the arena's crystal walls (set up with the Scarecrow) */
 MM.solid=(x,y)=>!mmW(x,y)||!mmW(x-4,y)||!mmW(x+4,y)||!mmW(x,y-3)||mmGateHit(x,y);
-MM.face=(x,y)=>mmG(x,y)===4;
-/* what a leap can't pass through: a farmhouse, a back wall, or the side of a raised deck (except hopping from one deck to another) */
+/* what a leap can't pass through: a farmhouse, or a closed arena gate */
 const mmTall=(x,y)=>MM_HOUSES.some(h=>Math.abs(x-h.x)<(h.fw>>1)-6&&y>h.y-26&&y<h.y+3);
-/* a leap that would come down on a building's front wall lands somewhere sensible instead of sliding:
-   going up, onto the roof if she nearly made it, otherwise on the ground in front; going down, straight onto the ground below */
-MM.aimFix=(x0,y0,tx,ty,dx,dy)=>{const v0=mmG(tx,ty);
-  if(v0===5||v0===6){let best=null,bd=1e9;for(let r=2;r<=22;r+=2)for(let a=0;a<TAU;a+=0.3){const px=tx+Math.cos(a)*r,py=ty+Math.sin(a)*r;if(r<bd&&mmG(px,py)===3&&!MM.solid(px,py)&&!hitsCollider(px,py,5)){bd=r;best=[px,py]}}return best}
-  if(v0!==4)return null;const s=MM_ST[MMS[Math.floor(ty)*MM_W+Math.floor(tx)]-1];if(!s)return null;
-  const x=clamp(tx,s.x0+5,s.x1-5),ok=(x,y)=>!MM.solid(x,y)&&!hitsCollider(x,y,5);
-  if(dy<0){if(ty-s.yb<=26&&ok(x,s.yb-3))return[x,s.yb-3];for(let y=s.yb+s.h+4;y<s.yb+s.h+20;y++)if(ok(tx,y))return[tx,y];return null}
-  for(let y=s.yb+s.h+4;y<s.yb+s.h+24;y++)if(ok(tx,y))return[tx,y];return null};
-/* rims and back walls are low: a leap may sail over them when M.jumpBlock allows it (onto or off that deck) */
-MM.leapThru=(x,y)=>{const v=mmG(x,y);return v===5||v===6};
-MM.jumpBlock=(x0,y0,x1,y1,x,y)=>{if(mmTall(x,y)||mmGateHit(x,y))return true;const v=mmG(x,y);if(v!==5&&v!==6)return false;
-  const id=MMS[Math.floor(y)*MM_W+Math.floor(x)],on=(px,py)=>mmG(px,py)===3?MMS[Math.floor(py)*MM_W+Math.floor(px)]:0;return id!==on(x0,y0)&&id!==on(x1,y1)};
-MM.faceDrop=(x,y)=>{if(!MM.face(x,y))return null;for(let yy=Math.ceil(y);yy<MM_H-6;yy++)if(mmW(x,yy)&&mmW(x-4,yy)&&mmW(x+4,yy)&&mmW(x,yy-3)&&mmG(x,yy)!==3)return yy+4;return null};
+MM.jumpBlock=(x0,y0,x1,y1,x,y)=>mmTall(x,y)||mmGateHit(x,y);
 MM.level=()=>0;MM.spawn=[MM_W-24,MM_PY];
-MM.surface=(x,y)=>{const v=mmG(x,y);return v===2?'stone':v===3?'wood':pathDist(x,y,MMP)<8?'dirt':'grass'};
+MM.surface=(x,y)=>{const v=mmG(x,y);return v===2?'stone':pathDist(x,y,MMP)<8?'dirt':'grass'};
 MM.exits=[{test:d=>d.x>=MM_W-8&&Math.abs(d.y-MM_PY)<26,to:'ridge',at:[RG_WEND+14,rgPY(RG_WEND+14)],face:'right',push:null}];
 /* farmhouses, trees, bushes, hay */
 const MM_HOUSES=[],MM_CROW=[400,980];
-const mmNearST=(x,y,m)=>MM_ST.some(s=>x>s.x0-m&&x<s.x1+m&&y>s.yt-s.bw-m*2&&y<s.yb+s.h+m);
+const mmNearST=(x,y,m)=>((x-MM_POND.x)/(MM_POND.rx+m))**2+((y-MM_POND.y)/(MM_POND.ry+m))**2<1;
 {const okP=(x,y,m)=>mmG(x,y)===1&&mmG(x-m,y)===1&&mmG(x+m,y)===1&&mmG(x,y-m*0.6)===1&&mmG(x,y+4)===1&&pathDist(x,y,MMP)>20&&!mmNearST(x,y,m+10);
  [[762,816,1],[708,1160,2],[436,900,0],[150,862,3]].forEach(([x,y,v])=>{const art=makeFarmhouse(v),h={x,y,...art};rocks.push(h);MM_HOUSES.push(h);
    const hw=(h.fw>>1)-10;for(let dx=-hw;dx<=hw;dx+=8)for(const dy of[-4,-14])colliders.push({x:x+dx,y:y+dy,r:6})});
@@ -4676,90 +4681,12 @@ const mmNearST=(x,y,m)=>MM_ST.some(s=>x>s.x0-m&&x<s.x1+m&&y>s.yt-s.bw-m*2&&y<s.y
  /* old hay bales, grey with age, near the farmhouses and up in the barn loft */
  const hay=()=>{const c=mk(16,14),g=c.getContext('2d');ell(g,8,8,7,5,'#2a1e0e');ell(g,8,7,6,5,'#7e7258');ell(g,7,6,4,3,'#9a8c6a');g.fillStyle='#5a5040';g.fillRect(3,7,10,1);g.fillRect(4,9,8,1);return{img:c,W:16,H:14,by:12}};
  for(const h of MM_HOUSES)for(let k=0;k<2;k++){const x=h.x+(k?1:-1)*((h.W>>1)+8)+ri(-4,4),y=h.y+ri(-6,6);if(mmG(x,y)!==1||hitsCollider(x,y,8)||pathDist(x,y,MMP)<16)continue;rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}
- for(const[x,y]of[[478,350],[492,348],[544,352]]){rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}
  for(const[x,y]of[[458,446],[664,444],[700,412],[372,420]]){if(mmG(x,y)===1&&!hitsCollider(x,y,8)){rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}}
- /* treats left up high: a few on the barn loft and the shed roof, more on the lookout and the farmhouse balcony */
- for(const[x,y]of[[512,364],[528,368],[612,424],[418,416],[582,318],[600,320],[872,222],[916,222]])critters.push(new Loot(x,y,1));
- critters.push(new Kibble(590,312));
- /* crates on the shed roof, a barrel on the farmhouse balcony */
- const crate=()=>{const c=mk(12,13),g=c.getContext('2d');g.fillStyle='#1a1210';g.fillRect(0,1,12,12);g.fillStyle='#8a6a44';g.fillRect(1,2,10,10);g.fillStyle='#a8845a';g.fillRect(1,2,10,3);
-   g.fillStyle='#5a4228';g.fillRect(1,5,10,1);g.fillRect(1,8,10,1);g.fillRect(5,5,1,7);g.fillStyle='#3a2a1c';for(let i=0;i<7;i++)g.fillRect(2+i,11-i,1,1);return{img:c,W:12,H:13,by:12}};
- const barrel=()=>{const c=mk(12,14),g=c.getContext('2d');ell(g,6,8,6,6,'#1a1210');ell(g,6,8,5,5,'#6a4a30');g.fillStyle='#3a3238';g.fillRect(1,5,10,1);g.fillRect(1,10,10,1);ell(g,6,4,5,3,'#1a1210');ell(g,6,4,4,2,'#2a2a3a');return{img:c,W:12,H:14,by:12}};
- for(const[x,y,f]of[[630,422,crate],[621,426,crate],[924,218,barrel]]){rocks.push({x,y,...f()});colliders.push({x,y:y-2,r:5})}}
-/* plank colours for the farmstead buildings */
-const MM_WOOD={barn:'#8a3a2e',granary:'#8a8070',shed:'#7a6248',tower:'#6a5a46',house:'#a8a294'};
-/* paints one farm building: its back wall, the low side walls, the deck, and the front wall below */
-function mmPaintST(g,s,si){
-  let sd=777+si*131;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
-  const P=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
-  const sh=(col,k)=>{const n=parseInt(col.slice(1),16);const f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return`rgb(${f(n>>16)},${f((n>>8)&255)},${f(n&255)})`};
-  const W=MM_WOOD[s.k],X0=s.x0-3,X1=s.x1+3,w=X1-X0,yb=s.yb,h=s.h,cx=(X0+X1)>>1;
-  const vert=s.k==='barn'||s.k==='shed'||s.k==='tower';
-  /* a run of wall: vertical planks or clapboard, each board its own shade */
-  const wall=(x0,y0,ww,hh,base,dark)=>{if(hh<=0)return;if(vert){for(let x=x0;x<x0+ww;x+=5){const k=(0.74+rn()*0.3)*dark;P(x,y0,Math.min(4,x0+ww-x),hh,sh(base,k));P(x+4,y0,1,hh,sh(base,0.45*dark));
-        if(rn()<0.15)P(x,y0+Math.floor(rn()*hh),4,1,sh(base,0.55*dark))}}
-    else for(let y=y0;y<y0+hh;y+=4){const r=Math.min(3,y0+hh-y);P(x0,y,ww,r,sh(base,(0.78+rn()*0.22)*dark));if(r===3)P(x0,y+3,ww,Math.min(1,y0+hh-y-3),sh(base,0.5*dark));if(rn()<0.4){const bx=x0+Math.floor(rn()*(ww-8));P(bx,y,4+Math.floor(rn()*8),r,sh(base,0.58*dark))}}};
-  /* the back wall, broken off at the top, seen from inside: in shade */
-  if(s.bw){for(let x=X0;x<X1;x++){const t=mmWallTop(s,x);P(x,t-1,1,1,'#120e12')}
-    for(let x=X0;x<X1;x++){const t=mmWallTop(s,x);g.save();g.beginPath();g.rect(x,t,1,s.yt-t);g.clip();wall(X0,s.yt-s.bw-2,w,s.bw+2,W,0.62);g.restore()}
-    for(let x=X0;x<X1;x++){const t=mmWallTop(s,x);P(x,t,1,2,sh(W,1.05));if(hash(x,s.yt)<0.2)P(x,t,1,1,'#3e6a30')}
-    /* a window or two in the back wall, dark, with the night behind */
-    const nw=w>70?2:1;for(let k=0;k<nw;k++){const wx=Math.round(X0+w*(k+1)/(nw+1))-4,wt=s.yt-s.bw+5;let ok=true;for(let q=-1;q<10;q++)if(mmWallTop(s,wx+q)>wt-2)ok=false;if(!ok)continue;
-      P(wx-1,wt-1,10,9,'#2a1c14');P(wx,wt,8,7,'#0c0c1c');P(wx+3,wt,1,7,'#2a1c14');P(wx,wt+3,8,1,'#2a1c14')}
-    P(X0,s.yt-1,w,1,'#140e10')}
-  else{/* the tower's railing on its north side */
-    for(let x=X0;x<X1;x++){P(x,s.yt-3,1,1,'#120e12');P(x,s.yt-2,1,1,(x-X0)%6===0?'#9a8060':'#7a6248');P(x,s.yt-1,1,1,'#3a2a20')}}
-  /* the low side walls (or railing) down each side of the deck */
-  for(const sx of[X0,s.x1])for(let y=s.yt;y<yb;y++){const brk=vnoise(sx*0.4,y*0.5,6)<0.3;P(sx,y,1,1,'#120e12');P(sx+1,y,1,1,brk?sh(W,0.5):sh(W,1.1));P(sx+2,y,1,1,brk?'#1a1416':sh(W,0.75));
-    if(!s.bw&&(y-s.yt)%6===0)P(sx,y,3,1,'#9a8060')}
-  /* the deck: weathered boards running front to back, a gap here and there, moss creeping in, the back wall's shadow */
-  for(let y=s.yt;y<yb;y++)for(let x=s.x0;x<s.x1;x++){const u=x-s.x0,col=Math.floor(u/5),off=hash(col,s.yt)*30,seg=Math.floor((y-s.yt+off)/26),bu=u%5,end=Math.floor(y-s.yt+off)%26===0;
-    let k=0.72+hash(col,seg+s.x0)*0.34;if(bu===4||end)k=0.36;else if(bu===0)k*=1.1;if(hash(col,seg*3+s.yt)<0.05&&bu<4)k=0.12;
-    if(y<s.yt+4&&s.bw)k*=0.55+0.1*(y-s.yt);let c=sh('#8e7656',k);if(vnoise(x,y,8)>0.74&&bu<4&&k>0.3)c=sh('#5a7a40',k*0.9);
-    if(s.k==='barn'&&hash(x,y)<0.05)c='#b8923e';P(x,y,1,1,c)}
-  /* the edge of the deck: a worn lip, nails */
-  P(X0,yb-1,w,1,'#c8b490');P(X0,yb,w,1,'#1a1214');for(let x=X0+3;x<X1-3;x+=9)P(x,yb-1,1,1,'#6a6060');
-  /* the front wall */
-  const fy=yb+1,fh=h-1;
-  if(s.k==='tower'){/* stilts, cross-braces and a ladder, with the grass showing through */
-    P(X0,fy,w,3,sh(W,0.7));P(X0,fy+3,w,1,'#1a1214');
-    for(const[ya,yb2]of[[5,24],[24,fh-2]]){const n=Math.max(2,yb2-ya);for(let t=0;t<=n;t++){const yy=fy+ya+t;P(X0+4+(w-10)*t/n,yy,2,1,sh(W,0.85));P(X1-6-(w-10)*t/n,yy,2,1,sh(W,0.7))}P(X0+3,fy+ya,w-6,2,sh(W,0.8))}
-    for(const l of[X0+1,X1-4]){P(l,fy,3,fh,sh(W,0.95));P(l,fy,1,fh,sh(W,1.2));P(l+2,fy,1,fh,sh(W,0.6))}
-    const lx=cx-4;for(let y=fy+4;y<fy+fh;y++){P(lx,y,1,1,sh(W,1.1));P(lx+7,y,1,1,sh(W,0.9));if((y-fy)%5===0)P(lx,y,8,1,sh(W,1.0))}
-    P(X0+1,fy+fh-1,3,1,'#2a2020');P(X1-4,fy+fh-1,3,1,'#2a2020');return}
-  /* a heavy beam under the deck, corner posts, the wall between */
-  wall(X0,fy+3,w,fh-3,W,1);P(X0,fy,w,3,'#4a3428');P(X0,fy+2,w,1,'#2a1c16');for(let x=X0+4;x<X1-4;x+=12)P(x,fy,2,3,'#6a4a34');
-  for(const px of[X0,X1-3]){P(px,fy,3,fh,sh(W,0.55));P(px,fy,1,fh,sh(W,0.8))}
-  /* the wall darkens toward the ground */
-  for(let y=fy;y<fy+fh;y++){const k=(y-fy)/fh;if(k>0.6){g.fillStyle=`rgba(10,8,12,${(k-0.6)*0.6})`;g.fillRect(X0,y,w,1)}}
-  const door=(x,y0,dw,open)=>{const dh=fy+fh-y0;P(x-1,y0-1,dw+2,dh+1,'#2a1c14');P(x,y0,dw,dh,'#0a080c');if(open){for(let y=0;y<dh;y++)P(x+dw+1+Math.round(y*0.12),y0+y,3,1,sh(W,0.7))}};
-  const win=(x,y,ww,hh,kind)=>{P(x-1,y-1,ww+2,hh+2,'#2a1c14');P(x,y,ww,hh,'#0c0a14');
-    if(kind==='board')for(let k=0;k<2;k++){const by=y+1+k*Math.floor(hh/2);for(let i=0;i<ww+4;i++)P(x-2+i,by+Math.round((i-(ww+4)/2)*(k?0.15:-0.12)),1,2,i%5===0?'#5a4630':'#8a7050')}
-    else if(kind==='shut'){P(x-4,y,3,hh,sh(W,0.8));for(let i=0;i<hh;i++)P(x+ww+1+Math.round(i*0.3),y+i,3,1,sh(W,0.7))}
-    else{P(x+Math.floor(ww/2),y,1,hh,'#2a1c14');P(x+1,y+1,2,1,'#6a7890');P(x+ww-2,y+hh-2,1,1,'#4a5468')}
-    P(x-2,y+hh+1,ww+4,1,'#4a3424')};
-  if(s.k==='barn'){/* big doors, one hanging open, white trim and an X brace; small windows either side */
-    const dw=12,dx=cx-dw;door(dx,fy+5,dw*2,false);
-    for(let y=fy+5;y<fy+fh;y++){const t=(y-fy-5)/(fh-5);P(dx+dw+1,y,dw-1,1,sh(W,0.85+((y>>2)%2)*0.08));P(dx+dw+1+Math.round(t*(dw-3)),y,2,1,'#d8d0c0');P(dx+dw*2-2-Math.round(t*(dw-3)),y,2,1,'#d8d0c0')}
-    P(dx+dw,fy+5,1,fh-5,'#d8d0c0');P(dx+dw*2-1,fy+5,1,fh-5,'#d8d0c0');P(dx-1,fy+4,dw*2+2,1,'#d8d0c0');
-    for(let i=0;i<8;i++)P(dx+1+Math.floor(rn()*(dw-2)),fy+fh-2-Math.floor(rn()*3),2,1,['#b8923e','#8a6a2a'][i%2]);
-    win(X0+8,fy+8,7,8,'board');win(X1-15,fy+8,7,8,'dark');P(X0+3,fy+3,w-6,1,'#d8d0c0')}
-  else if(s.k==='granary'){/* clapboard on a stone footing, a hatch and a vent */
-    for(let y=fy+fh-6;y<fy+fh;y++)for(let x=X0+3;x<X1-3;x++){const row=Math.floor((y-fy)/3),e=(y-fy)%3===2||(x+(row%2)*3)%6===5;P(x,y,1,1,e?'#2e2a2a':sh('#8a8478',0.65+hash(Math.floor((x+(row%2)*3)/6),row)*0.35))}
-    door(cx-4,fy+6,8,true);for(let i=0;i<4;i++)P(X1-14,fy+5+i*2,8,1,'#1a1214');P(X1-15,fy+4,10,1,'#4a3424');
-    win(X0+7,fy+6,6,6,'broken')}
-  else if(s.k==='shed'){/* open-fronted: dark inside, three posts, an old cart wheel and a sagging awning */
-    P(X0+3,fy+3,w-6,fh-3,'#0e0c10');for(const px of[X0+3,cx-1,X1-6])P(px,fy+3,3,fh-3,sh(W,0.8));
-    const wx=X0+13,wy=fy+fh-6;for(let a=0;a<TAU;a+=0.15)P(wx+Math.round(Math.cos(a)*5),wy+Math.round(Math.sin(a)*5),1,1,'#5a4630');for(let k=0;k<4;k++){const a=k*Math.PI/4;for(let r=-4;r<=4;r++)P(wx+Math.round(Math.cos(a)*r),wy+Math.round(Math.sin(a)*r),1,1,'#4a3824')}
-    for(let i=0;i<6;i++)P(cx+3+Math.floor(rn()*14),fy+fh-2,2,1,'#b8923e');
-    for(let x=X0;x<X1;x++){const sag=Math.round(Math.sin((x-X0)/w*Math.PI)*2);P(x,fy+3+sag,1,2,x%3?'#7a5a3a':'#5a4028')}}
-  else if(s.k==='house'){/* clapboard, a door up two steps, windows with shutters, a drainpipe */
-    door(cx-5,fy+9,10,true);P(cx-8,fy+fh-2,16,2,'#6a6058');P(cx-7,fy+fh-4,14,2,'#7a7068');
-    win(X0+9,fy+7,9,9,'shut');win(X1-18,fy+7,9,9,'board');
-    for(let y=fy+2;y<fy+fh;y++)P(X1-5,y,2,1,y%7===0?'#3a3a40':'#5a5a62');P(X1-7,fy+fh-2,4,2,'#3a3a40')}
-  /* weeds and ivy at the foot of the wall, the wall meeting the ground */
-  for(let x=X0;x<X1;x++){const ih=Math.floor(vnoise(x*1.3,si*17,7)*fh*0.5);for(let y=fy+fh-ih;y<fy+fh;y++)if(hash(x,y+si)<0.4)P(x,y,1,1,['#1e3a1c','#2c5226','#3e6a30'][Math.floor(hash(y,x)*3)])}
-  P(X0,fy+fh-1,w,1,'#181416')}
+ /* trees round the pond, a few treats in the grass by the water, and a couple of trees where the north-east balcony stood */
+ for(const[x,y,b]of[[448,336,1],[492,318,0],[540,322,1],[580,340,0],[430,364,0],[600,370,0],[876,226,1],[914,214,0]])addTree(x,y,!!b);
+ for(const[x,y]of[[452,398],[500,402],[556,402],[590,360],[480,330],[872,250],[916,244]])critters.push(new Loot(x,y,1));
+ critters.push(new Kibble(560,396));
+}
 /* crystal facets: a jittered grid of seeds; every pixel belongs to its nearest seed. edge = distance to the border with the next shard,
    up = whether that border lies toward the moon (up-left, drawn bright) or away (drawn dark), g = a gradient across the facet */
 const MM_FS=13;
@@ -4774,13 +4701,19 @@ const MM_BLOOM=[],MM_GLINT=[],MM_CMASK=mk(MM_W,MM_H),MM_SHIM=mk(8,8);
   const hex=(h,k)=>{const n=parseInt(h.slice(1),16);return[((n>>16)&255)*k,((n>>8)&255)*k,(n&255)*k].map(v=>Math.max(0,Math.min(255,Math.round(v))))};
   const grass=(x,y)=>{const n=vnoise(x,y,26)*0.6+vnoise(x+300,y+90,7)*0.4;return GR[clamp(Math.floor(n*3.4+0.6+(hash(x,y)-0.5)*0.9),0,5)]};
   for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++){const i=(y*MM_W+x)*4,g=MMG[y*MM_W+x];let c,a=255;
-    if(g>=3){D[i]=20;D[i+1]=16;D[i+2]=18;D[i+3]=255;continue}   /* the farm buildings are painted afterwards (mmPaintST) */
+    if(g===7){/* the pond: dark and deep in the middle, a lighter shelf at the edge, stars reflected in it */
+      let e=9;for(let k=1;k<=8&&e===9;k++)for(const[ox,oy]of[[k,0],[-k,0],[0,k],[0,-k]])if(MMG[(y+oy)*MM_W+x+ox]!==7){e=k;break}
+      const dp=Math.min(1,e/7);c=[Math.round(46-dp*28),Math.round(78-dp*44),Math.round(112-dp*44)];if(e===1)c=[86,110,120];
+      if(hash(x,y)<0.006)c=[200,220,255];D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=255;continue}
     if(g===1){c=grass(x,y);
       const pd=pathDist(x,y,MMP)+(vnoise(x,y,9)-0.5)*7;if(pd<8.5)c=DIRT[clamp(Math.floor(vnoise(x+50,y,5)*2.2+(hash(x+7,y)-0.5)*1.3+(pd<5?0.8:0)),0,3)];else if(pd<10.5&&hash(x,y+3)<0.5)c=[80,86,46];
       /* the island's edge: a bright lip on top, a short earthen face hanging below */
       let up=0,dn=0;for(let k=1;k<=4;k++){const vd=y+k>=MM_H?0:MMG[(y+k)*MM_W+x],vu=y-k<0?0:MMG[(y-k)*MM_W+x];if(!dn&&(vd===0||vd===2))dn=k;if(!up&&(vu===0||vu===2))up=k}
       if(up===1)c=[30,34,26];else if(up===2)c=[150,186,96];else if(up===3)c=[118,160,78];
-      if(dn===1)c=[30,34,26];else if(dn===2)c=[104,148,70]}
+      if(dn===1)c=[30,34,26];else if(dn===2)c=[104,148,70];
+      /* a muddy, pebbly shore round the pond */
+      let pw=0;for(let k=1;k<=3&&!pw;k++)for(const[ox,oy]of[[k,0],[-k,0],[0,k],[0,-k]])if(MMG[(y+oy)*MM_W+x+ox]===7){pw=k;break}
+      if(pw)c=pw===1?(hash(x,y)<0.4?[120,116,108]:[62,52,40]):pw===2?[84,72,52]:(hash(x,y+1)<0.5?[72,96,52]:c)}
     else if(g===2){/* crystal: broken into faceted shards, each catching the light at its own angle; the night sky shows through */
       let e=0;for(const[ox,oy]of[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]]){const xx=x+ox,yy=y+oy;if(xx<0||yy<0||xx>=MM_W||yy>=MM_H||MMG[yy*MM_W+xx]===0){e=Math.abs(ox)+Math.abs(oy);break}}
       const F=mmFacet(x,y),pc=CRY[Math.floor(F.h*3)],lit=0.62+F.h2*0.5+F.g*0.28;
@@ -4802,8 +4735,6 @@ const MM_BLOOM=[],MM_GLINT=[],MM_CMASK=mk(MM_W,MM_H),MM_SHIM=mk(8,8);
       else if(t===1&&d<=dep+10&&hash(x,9)<0.07){c=[60,48,36];a=hash(x,d)<0.8?255:0}   /* a hanging root */
       else a=0}
     if(a===0){D[i+3]=0;continue}D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=a}
-  /* each building throws a shadow onto the ground in front of it */
-  for(const s of MM_ST)for(let y=s.yb+s.h;y<s.yb+s.h+7;y++)for(let x=s.x0-2;x<s.x1+2;x++){if(y>=MM_H||MMG[y*MM_W+x]!==1)continue;const i=(y*MM_W+x)*4,f=0.55+0.45*(y-s.yb-s.h)/7;D[i]*=f;D[i+1]*=f;D[i+2]*=f}
   gc.putImageData(img,0,0);
   const P=(x,y,c)=>{gc.fillStyle=c;gc.fillRect(x,y,1,1)},open=(x,y)=>mmG(x,y)===1&&mmG(x,y+4)===1&&mmG(x,y-4)===1&&pathDist(x,y,MMP)>11&&!mmNearST(x,y,4);
   for(let i=0;i<6000;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y+1,'#264a24');P(x+2,y+1,'#264a24');P(x+1,y,'#6aa452');P(x+1,y+1,'#4e8a40')}
@@ -4813,20 +4744,11 @@ const MM_BLOOM=[],MM_GLINT=[],MM_CMASK=mk(MM_W,MM_H),MM_SHIM=mk(8,8);
   const sh=gc.getImageData(0,0,MM_W,MM_H),S=sh.data;const shade=(cx,cy,rx,ry,f)=>{for(let y=Math.floor(cy-ry);y<=cy+ry;y++){if(y<0||y>=MM_H)continue;for(let x=Math.floor(cx-rx);x<=cx+rx;x++){if(x<0||x>=MM_W)continue;const a=(x-cx)/rx,b=(y-cy)/ry;if(a*a+b*b>=1)continue;const i=(y*MM_W+x)*4;if(S[i+3]<255)continue;S[i]*=f;S[i+1]*=f;S[i+2]*=f*1.05}}};
   for(const t of trees)shade(t.x+7,t.y-5,t.r+4,t.r*0.78,0.62);for(const b of bushes)shade(b.x+2,b.y-1,b.r+2,b.r*0.45,0.66);for(const h of MM_HOUSES)shade(h.x+4,h.y-2,(h.W>>1)+4,8,0.6);
   gc.putImageData(sh,0,0);
-  MM_ST.forEach((st,i)=>mmPaintST(gc,st,i));
-  /* moonlight on the farm buildings (the moon is up and to the left): a shadow thrown off to the east, the front wall bright on the
-     left and dim on the right, the right-hand side wall in shade, and the deck darker where it meets its walls */
-  for(const st of MM_ST){const x0=st.x0-4,x1=st.x1+4+Math.round(st.h*0.6),y0=st.yt-st.bw-4,y1=st.yb+st.h+8,w=x1-x0,h=y1-y0,im=gc.getImageData(x0,y0,w,h),Q=im.data;
-    const mul=(i,k)=>{Q[i]=Math.min(255,Q[i]*k);Q[i+1]=Math.min(255,Q[i+1]*k);Q[i+2]=Math.min(255,Q[i+2]*k*1.03)};
-    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=((y-y0)*w+(x-x0))*4,v=mmG(x,y),own=v>=3&&MMS[y*MM_W+x]===MM_ST.indexOf(st)+1;
-      if(own){const t=(x-st.x0)/(st.x1-st.x0);
-        if(v===4)mul(i,(1.12-0.3*t)*(y===st.yb?1.35:1));
-        else if(v===5)mul(i,x>st.x1-1?0.62:x<st.x0?1.18:1);
-        else if(v===6)mul(i,0.92-0.12*t);
-        else if(v===3){const nr=Math.min(x-st.x0,st.x1-1-x,y-st.yt);mul(i,(nr<3?0.72+nr*0.08:1)*(1.06-0.14*t))}}
-      else if(v===1||v===2){/* the shadow: the building's east side, pushed out along the moonlight */
-        const reach=Math.round(st.h*0.6),dx=x-(st.x1+3),top=st.yt-st.bw,bot=st.yb+st.h;if(dx>=0&&dx<reach&&y>top+dx*0.5&&y<bot)mul(i,0.46+0.4*dx/reach)}}
-    gc.putImageData(im,x0,y0)}
+  /* the pond: lily pads, reeds at the water's edge */
+  for(let n=0,t=0;n<9&&t<400;t++){const x=ri(MM_POND.x-40,MM_POND.x+40),y=ri(MM_POND.y-18,MM_POND.y+18);if(mmG(x,y)!==7||mmG(x+4,y)!==7||mmG(x-4,y)!==7||mmG(x,y+3)!==7)continue;n++;
+    ell(gc,x,y,4,2,'#1e4a2a');ell(gc,x,y,3,2,'#3e7a3a');P(x+1,y-1,'#5a9a4a');P(x+2,y,'#2a5a32');if(n%3===0){P(x-1,y-1,'#f4e8f0');P(x,y-1,'#e8a8c8');P(x-1,y-2,'#f4e8f0')}}
+  for(let x=MM_POND.x-MM_POND.rx-4;x<=MM_POND.x+MM_POND.rx+4;x+=2)for(let y=MM_POND.y-MM_POND.ry-4;y<=MM_POND.y+MM_POND.ry+4;y++){if(mmG(x,y)!==1||mmG(x,y+2)!==7||hash(x,y)<0.45)continue;
+    const h=ri(4,8);gc.fillStyle='#2e5a2a';gc.fillRect(x,y-h,1,h);gc.fillStyle='#4e8a3a';gc.fillRect(x,y-h,1,2);if(hash(x+1,y)<0.3){gc.fillStyle='#5a3a24';gc.fillRect(x,y-h-2,1,3)}break}
   /* starblooms: little clusters of pale flowers that glow softly at night (their light is added in MM.post) */
   for(let n=0,tries=0;n<70&&tries<4000;tries++){const x=ri(10,MM_W-10),y=ri(10,MM_H-10);if(!open(x,y)||hitsCollider(x,y,10)||MM_HOUSES.some(h=>Math.abs(x-h.x)<(h.W>>1)+4&&y<h.y+8&&y>h.y-h.H)||trees.some(t=>Math.abs(x-t.x)<t.r+8&&y<t.y+8&&y>t.y-80))continue;n++;
     const col=['#e8f4ff','#a8e4ff','#c8b8ff'][n%3];for(let k=0;k<ri(4,8);k++){const fx=x+ri(-6,6),fy=y+ri(-4,4);if(!open(fx,fy))continue;
@@ -4870,6 +4792,11 @@ MM.post=(g,T,DX,DY)=>{g.globalCompositeOperation='multiply';g.fillStyle='rgb(118
   g.drawImage(MM_SHIM,0,0);
   for(const q of MM_GLINT){const X=Math.round(q.x-camX),Y=Math.round(q.y-camY);if(X<-3||Y<-3||X>VW+3||Y>VH+3)continue;const a=Math.pow(Math.max(0,Math.sin(T*q.s+q.p)),12);if(a<0.05)continue;
     g.fillStyle=`rgba(255,255,255,${a})`;g.fillRect(X,Y,1,1);g.fillStyle=`rgba(200,235,255,${a*0.6})`;g.fillRect(X-2,Y,5,1);g.fillRect(X,Y-2,1,5)}
+  /* the pond: the moon's reflection wobbles and little ripples catch the light */
+  {const X=Math.round(MM_POND.x+8-camX),Y=Math.round(MM_POND.y-4-camY);if(X>-60&&X<VW+60&&Y>-40&&Y<VH+40){
+    for(let r=0;r<6;r++){const w=Math.round(7-Math.abs(r-2.5)*1.6+Math.sin(T*2+r)*1.5);g.fillStyle=`rgba(220,235,255,${0.22-Math.abs(r-2.5)*0.04})`;g.fillRect(X-w+Math.round(Math.sin(T*1.7+r*0.9)),Y+r,w*2,1)}
+    for(let k=0;k<9;k++){const px=Math.round(MM_POND.x+(hash(k,81)-0.5)*70-camX),py=Math.round(MM_POND.y+(hash(k,82)-0.5)*30-camY);if(mmG(px+camX,py+camY)!==7)continue;
+      const a=Math.max(0,Math.sin(T*1.3+k*2.1));g.fillStyle=`rgba(190,220,255,${a*0.35})`;g.fillRect(px-2,py,5,1);g.fillStyle=`rgba(190,220,255,${a*0.15})`;g.fillRect(px-4,py+1,9,1)}}}
   /* starblooms breathe light */
   const BC=['230,245,255','150,220,255','190,170,255'];for(const f of MM_BLOOM){const X=Math.round(f.x-camX),Y=Math.round(f.y-camY);if(X<-3||Y<-3||X>VW+3||Y>VH+3)continue;
     const a=0.35+0.3*Math.sin(T*1.6+f.p);g.fillStyle=`rgba(${BC[f.c]},${a})`;g.fillRect(X-1,Y,3,1);g.fillRect(X,Y-1,1,3);g.fillStyle=`rgba(${BC[f.c]},${a*0.25})`;g.fillRect(X-2,Y-2,5,5)}
@@ -4970,7 +4897,7 @@ class BoxBobcat{
 const MMA={gates:[],a:0,inArena:(x,y)=>((x-548)/178)**2+((y-472)/104)**2<1};
 class Scarecrow{
   constructor(x,y){Object.assign(this,{hx:x,hy:y,r:10});this.reset()}
-  reset(){if(this.dead)return;Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:10,maxHp:10,state:'dormant',t:0,a:0,flash:0,flip:false,hops:0,next:0,hop:null,vx:0,vy:0,rise:0,sink:0,straw:[],spinA:0,deathT:0})}
+  reset(){if(this.dead)return;Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:10,maxHp:10,state:'dormant',t:0,a:0,flash:0,flip:false,hops:0,next:0,hop:null,vx:0,vy:0,rise:0,sink:0,straw:[],embers:[],fires:[],spinA:0,deathT:0})}
   get high(){return this.z>12}
   get key(){return this.y}
   start(){this.state='rise';this.t=1.8;this.rise=0;sfx('alert');shake=Math.max(shake,0.4)}
@@ -4978,11 +4905,22 @@ class Scarecrow{
   toss(){const dx=dog.x-this.x,dy=dog.y-this.y,a0=Math.atan2(dy,dx),d=clamp(Math.hypot(dx,dy),40,110);
     for(let k=-1;k<=1;k++){const a=a0+k*0.42,tx=this.x+Math.cos(a)*d,ty=this.y+Math.sin(a)*d*0.85;this.straw.push({x0:this.x+(this.flip?-12:12),y0:this.y,x1:tx,y1:ty,t:-Math.abs(k)*0.08,dur:0.95,done:false})}
     sfx('whoosh')}
+  /* where a burning bundle is in its flight (x, y on the ground, z height) */
+  strawAt(s){const p=clamp(s.t/s.dur,0,1);return[s.x0+(s.x1-s.x0)*p,s.y0+(s.y1-s.y0)*p,24*(1-p)+Math.sin(p*Math.PI)*36]}
+  ember(x,y,z,sp,up){this.embers.push({x,y,z,vx:mr(-sp,sp),vy:mr(-sp,sp)*0.5,vz:mr(up*0.4,up),t:0,l:mr(0.4,1.1),c:Math.random()})}
   update(dt){this.a+=dt;if(this.flash>0)this.flash-=dt;
-    for(const s of this.straw){s.t+=dt;if(s.t>=s.dur&&!s.done){s.done=true;sfx('poof');
+    for(const s of this.straw){s.t+=dt;
+      if(s.t>0&&s.t<s.dur){const[x,y,z]=this.strawAt(s);for(let k=0;k<3;k++)if(Math.random()<0.8)this.ember(x+mr(-2,2),y,z+mr(-1,3),14,26)}
+      if(s.t>=s.dur&&!s.done){s.done=true;sfx('poof');
         if(!dog.z&&!dog.dead&&Math.hypot(dog.x-s.x1,(dog.y-s.y1)*1.3)<15)hurtDog(1,Math.sign(dog.x-s.x1)||1,0);
-        for(let i=0;i<12;i++)addPart({x:s.x1+mr(-4,4),y:s.y1,z:mr(1,6),vx:mr(-40,40),vy:mr(-20,20),vz:mr(10,40),g:80,life:mr(0.3,0.7),max:0.7,col:['#ffd24a','#ff8a2a','#e8c860','#fff2b0'][i%4]})}}
+        for(let i=0;i<26;i++)this.ember(s.x1+mr(-5,5),s.y1+mr(-2,2),mr(0,4),46,70);
+        this.fires.push({x:s.x1,y:s.y1,t:0,l:0.9})}}
     this.straw=this.straw.filter(s=>s.t<s.dur+0.1);
+    /* embers drift up, sway and wink out; the little fires left where bundles land burn down and keep spitting sparks */
+    for(const e of this.embers){e.t+=dt;e.x+=e.vx*dt;e.y+=e.vy*dt;e.z+=e.vz*dt;e.vx=e.vx*(1-dt*1.5)+Math.sin(e.t*9+e.c*6)*dt*30;e.vz-=dt*12}
+    this.embers=this.embers.filter(e=>e.t<e.l);
+    for(const f of this.fires){f.t+=dt;if(Math.random()<0.5)this.ember(f.x+mr(-6,6),f.y+mr(-2,2),mr(2,6),10,40)}
+    this.fires=this.fires.filter(f=>f.t<f.l);
     if(this.dead){this.deathT+=dt;return}
     if(this.state==='dormant')return;
     const dx=dog.x-this.x,dy=dog.y-this.y,L=Math.hypot(dx,dy)||1,touch=r=>!dog.z&&!dog.dead&&Math.hypot(dx,dy*1.3)<r,fast=this.hp<=5;
@@ -5012,29 +4950,47 @@ class Scarecrow{
   hurt(d,dx,dy){if(this.dead||['dormant','rise','under','burrowW'].includes(this.state)||this.sink>0.5)return;
     if(this.state==='spin'){sfx('step','wood');for(let i=0;i<4;i++)addPart({x:this.x,y:this.y,z:24,vx:mr(-40,40),vy:mr(-20,20),vz:mr(10,30),g:80,life:0.3,max:0.3,col:'#fff2d0'});return}   /* it glances off while it whirls */
     this.hp-=d;onEnemyHit(this);this.flash=0.2;hitstop=0.06;if(!this.hop&&this.state!=='spin')moveEnt(this,dx*10,dy*8,7);
-    if(this.hp<=0){this.dead=true;this.deathT=0;this.hop=null;this.straw.length=0;dog.happyIn=0.8;sfx('poof');shake=Math.max(shake,0.5);MM.arenaDone=true;
+    if(this.hp<=0){this.dead=true;this.deathT=0;this.hop=null;this.straw.length=0;this.fires.length=0;dog.happyIn=0.8;sfx('poof');shake=Math.max(shake,0.5);MM.arenaDone=true;
       for(let i=0;i<30;i++)addPart({x:this.x+mr(-8,8),y:this.y,z:mr(4,40),vx:mr(-50,50),vy:mr(-24,24),vz:mr(10,50),g:60,life:mr(0.6,1.4),max:1.4,col:['#e8c860','#e07a20','#4a4a7a','#6a4a2c','#fff2b0'][i%5],sz:i%3?1:2});
       for(const g of MMA.gates)for(let i=0;i<14;i++)addPart({x:g.x+mr(-14,14),y:g.y+mr(-4,4),z:mr(2,30),vx:mr(-40,40),vy:mr(-20,20),vz:mr(10,50),g:90,life:mr(0.5,1.1),max:1.1,col:['#c8e8ff','#9aa8f0','#ffffff'][i%3]});
       MM.critters.push(new Kibble(Math.round(this.x),Math.round(this.y)));for(let k=0;k<4;k++)MM.critters.push(new Loot(Math.round(this.x+Math.cos(k*1.6)*18),Math.round(this.y+Math.sin(k*1.6)*10),1));
       setTimeout(()=>{if(M===MM)saveGame()},400)}}
   shadow(g){if(this.dead||this.state==='dormant'||this.state==='under')return;ell(g,this.x-camX,this.y-camY,Math.max(5,9-Math.round(this.z*0.15)),3,'rgba(6,8,20,0.4)')}
-  body(g,X,Y,lit){const sp=this.state==='spin'||this.state==='spinW',ang=this.spinA,co='#4a4a7a',dz=this.state==='dizzy';
+  body(g,X,Y,lit){const sp=this.state==='spin'||this.state==='spinW',ang=this.spinA,dz=this.state==='dizzy';
+    /* moonlight from the upper left: every part has a lit left edge, a mid tone and a shaded right side */
+    const CO=['#6a6aa6','#4a4a7a','#34345a','#22223e'],WD=['#a8845a','#7a5a38','#5a4028','#3a2a1c'],ST=['#fff2b0','#e8c860','#c8a040','#8a6a28'],PU=['#ffb050','#f08a2a','#c8601a','#8a3a10'];
     sprite(g,X,Y,this.flip,'#120c10',(R,E)=>{
-      R(-1,-20,3,20,'#6a4a2c');R(-1,-20,1,20,'#8a6a44');R(-3,-2,7,2,'#4a3424');
-      /* the crossbar arms, whirling when it spins */
-      const c=sp?Math.cos(ang):1,s=sp?Math.sin(ang)*0.35:0;for(let i=-16;i<=16;i++)R(Math.round(c*i),-31+Math.round(s*i),1,2,Math.abs(i)<11?co:'#6a4a2c');
-      for(const e of[-1,1]){const ex=Math.round(c*17*e),ey=-31+Math.round(s*17*e);E(ex,ey,2,2,'#e8c860');R(ex+e,ey+1,1,2,'#c8a040')}
-      /* patched coat, ragged hem with straw poking out */
-      for(let y=-35;y<-15;y++){const hw=Math.round(6+(y+35)*0.17);R(-hw,y,hw*2+1,1,y%5===0?'#3e3e6a':co)}
-      for(let x=-9;x<=9;x+=2)R(x,-15,1,1+(x&2?1:0),co);for(const x of[-7,-3,2,6])R(x,-15,1,3,'#e8c860');
-      R(-6,-29,4,4,'#8a5a3a');R(-6,-29,4,1,'#a8784a');R(3,-23,3,3,'#5a7a44');R(-1,-33,1,1,'#d8c8a0');R(-1,-30,1,1,'#d8c8a0');R(-1,-27,1,1,'#d8c8a0');R(-4,-36,8,2,'#e8c860');
-      /* the pumpkin head, lit from inside */
-      E(0,-42,7,6,'#e07a20');E(-3,-44,2,2,'#f8a040');R(-3,-47,1,10,'#b85a10');R(3,-47,1,10,'#b85a10');R(0,-49,1,3,'#4a6a2a');
-      const lc=lit?'#ffe27a':'#3a1a08';if(dz){R(-5,-44,1,1,lc);R(-3,-44,1,1,lc);R(-4,-43,1,1,lc);R(-5,-42,1,1,lc);R(-3,-42,1,1,lc);R(2,-44,1,1,lc);R(4,-44,1,1,lc);R(3,-43,1,1,lc);R(2,-42,1,1,lc);R(4,-42,1,1,lc)}
-      else{R(-5,-44,3,1,lc);R(-4,-43,2,1,lc);R(2,-44,3,1,lc);R(2,-43,2,1,lc)}
-      R(-4,-39,8,1,lc);R(-3,-38,6,1,lc);R(-2,-39,1,1,'#e07a20');R(1,-38,1,1,'#e07a20');
-      /* a battered hat */
-      R(-9,-48,18,2,'#3a2a1c');R(-5,-54,10,6,'#4a3424');R(-5,-50,10,1,'#8a2a2a');R(2,-53,2,2,'#5a4030');R(-4,-55,7,1,'#4a3424')},this.flash>0?'#ffffff':null)}
+      /* the pole: grain and a split, darker on its shaded side; a tuft of grass where it meets the ground */
+      R(-1,-20,3,20,WD[1]);R(-1,-20,1,20,WD[0]);R(1,-20,1,20,WD[2]);for(const y of[-17,-11,-6])R(0,y,1,2,WD[3]);R(-3,-2,7,2,WD[2]);R(-3,-2,3,1,WD[1]);
+      R(-4,-1,1,1,'#3e6a30');R(4,-2,1,2,'#3e6a30');R(-3,-3,1,1,'#2c5226');
+      /* the crossbar arms in their sleeves, whirling when it spins; straw bursting from the cuffs */
+      const c=sp?Math.cos(ang):1,s=sp?Math.sin(ang)*0.35:0;
+      for(let i=-16;i<=16;i++){const x=Math.round(c*i),y=-31+Math.round(s*i),sl=Math.abs(i)<12;R(x,y,1,1,sl?CO[1]:WD[1]);R(x,y+1,1,1,sl?CO[2]:WD[2]);if(sl&&i%4===0)R(x,y,1,2,CO[3]);if(sl&&Math.abs(i)===11)R(x,y-1,1,4,CO[2])}
+      for(const e of[-1,1]){const ex=Math.round(c*17*e),ey=-31+Math.round(s*17*e);R(ex-1,ey-1,3,1,ST[0]);R(ex-1,ey,3,1,ST[1]);R(ex-1,ey+1,3,1,ST[2]);R(ex+e*2,ey-2,1,2,ST[1]);R(ex+e*2,ey+1,1,2,ST[2]);R(ex+e,ey+2,1,2,ST[3])}
+      /* the coat: shaded body, two deep folds, a rope belt, stitched patches, buttons and a ragged hem with straw poking out */
+      for(let y=-35;y<-15;y++){const hw=Math.round(6+(y+35)*0.17);for(let x=-hw;x<=hw;x++){const t=(x+hw)/(hw*2);R(x,y,1,1,t<0.18?CO[0]:t<0.68?CO[1]:t<0.88?CO[2]:CO[3])}}
+      for(let y=-30;y<-16;y++){R(-3+Math.round((y+30)*0.12),y,1,1,CO[2]);R(4+Math.round((y+30)*0.16),y,1,1,CO[3])}
+      for(let x=-8;x<=8;x++)R(x,-24,1,1,(x&1)?'#8a7040':'#b89a5a');R(-2,-23,1,3,'#8a7040');R(-1,-23,1,2,'#b89a5a');
+      R(-7,-21,4,4,'#8a5a3a');R(-7,-21,4,1,'#a8784a');R(-4,-21,1,4,'#6a4028');R(-7,-20,1,1,'#2a1c14');R(-5,-18,1,1,'#2a1c14');R(-6,-19,1,1,'#2a1c14');
+      R(3,-31,4,4,'#5a7a44');R(3,-31,4,1,'#7a9a5a');R(6,-31,1,4,'#3a5a2c');R(4,-30,1,1,'#1a2a14');R(5,-29,1,1,'#1a2a14');
+      for(const y of[-33,-29,-27])R(0,y,1,1,'#d8c8a0');
+      for(let x=-9;x<=9;x++){const d=1+((x*7+3)%3);R(x,-15,1,d,(x&1)?CO[2]:CO[1])}for(const x of[-7,-4,-1,3,6])R(x,-15+((x+9)%2),1,3+((x+9)%2),ST[(x+9)%3])
+      /* the collar, with straw bristling out of the neck */
+      R(-6,-36,12,2,CO[0]);R(2,-36,4,2,CO[2]);for(let x=-4;x<=4;x+=2)R(x,-38,1,2,ST[(x+4)%3]);
+      /* the pumpkin head: ribbed, lit on the left, shaded on the right, glowing from inside */
+      E(0,-42,7,6,PU[1]);for(let y=-47;y<=-37;y++)for(let x=-7;x<=7;x++){const r=(x/7.5)**2+((y+42)/6.2)**2;if(r>1)continue;const rib=Math.abs(x)===4||x===0?1:0,t=(x+7)/14;
+        R(x,y,1,1,rib?(t<0.5?PU[2]:PU[3]):t<0.25?PU[0]:t<0.65?PU[1]:t<0.85?PU[2]:PU[3])}
+      R(-4,-46,2,1,'#ffd890');R(-5,-45,1,2,'#ffd890');for(let x=-5;x<=5;x++)R(x,-37,1,1,PU[3]);
+      R(0,-50,2,3,'#4a6a2a');R(1,-51,2,1,'#3a5a22');R(2,-50,1,1,'#6a8a3a');
+      const in1=lit?'#fff2a0':'#3a1a08',in2=lit?'#ffb040':'#2a1206';
+      if(dz){for(const ox of[-4,3]){R(ox-1,-44,1,1,in1);R(ox+1,-44,1,1,in1);R(ox,-43,1,1,in1);R(ox-1,-42,1,1,in1);R(ox+1,-42,1,1,in1)}}
+      else{R(-5,-44,3,1,in2);R(-4,-43,2,1,in1);R(-5,-43,1,1,in2);R(2,-44,3,1,in2);R(2,-43,2,1,in1);R(4,-43,1,1,in2)}
+      /* a jagged grin, teeth and all */
+      R(-4,-40,9,1,in2);R(-4,-39,9,1,in1);R(-3,-38,7,1,in2);R(-2,-40,1,1,PU[1]);R(1,-40,1,1,PU[1]);R(-1,-38,1,1,PU[1]);R(2,-38,1,1,PU[1]);
+      /* a battered hat: a shadowed brim, a dented crown with a band, a hole and a crow's feather */
+      R(-9,-48,18,2,WD[3]);R(-9,-48,8,1,'#5a4434');R(-6,-46,12,1,'#2a1c14');R(-5,-54,10,6,WD[2]);R(-5,-54,3,6,'#5a4434');R(3,-54,2,6,WD[3]);
+      R(-5,-50,10,1,'#8a2a2a');R(-5,-50,3,1,'#aa3a3a');R(-4,-55,7,1,WD[2]);R(-1,-55,2,1,WD[3]);R(1,-53,2,2,'#0c080a');R(1,-53,1,1,lit?'#ff9a3a':'#0c080a');
+      R(-7,-57,1,8,'#1a1a28');R(-8,-56,1,5,'#2a2a3e');R(-6,-55,1,4,'#2a2a3e')},this.flash>0?'#ffffff':null)}
   draw(g){if(this.dead||this.state==='dormant')return;const X=Math.round(this.x-camX),Y=Math.round(this.y-camY-this.z);
     if(this.state==='under'){ell(g,X,Y,8,3,'#5a4030');ell(g,X-1,Y-1,6,2,'#7a5a40');return}
     const k=this.state==='rise'?1-this.rise:this.sink,dy=Math.round(k*58);
@@ -5047,10 +5003,24 @@ class Scarecrow{
     /* the crystal walls' light, and the straw it flings */
     if(MMA.a>0)for(const gt of MMA.gates){const X=Math.round(gt.x-camX),Y=Math.round(gt.y-camY-14);if(X<-40||X>VW+40||Y<-40||Y>VH+40)continue;g.globalCompositeOperation='lighter';
       const gl=g.createRadialGradient(X,Y,0,X,Y,34);gl.addColorStop(0,`rgba(170,200,255,${0.35*MMA.a})`);gl.addColorStop(1,'rgba(170,200,255,0)');g.fillStyle=gl;g.fillRect(X-34,Y-34,68,68);g.globalCompositeOperation='source-over'}
-    for(const s of this.straw){const p=clamp(s.t/s.dur,0,1),X1=Math.round(s.x1-camX),Y1=Math.round(s.y1-camY);
-      const r=Math.round(6+4*Math.sin(T*12));g.fillStyle=`rgba(255,90,60,${0.5+0.3*Math.sin(T*14)})`;for(let a=0;a<TAU;a+=0.35)g.fillRect(Math.round(X1+Math.cos(a)*r*1.6),Math.round(Y1+Math.sin(a)*r*0.7),1,1);
-      if(s.t<0)continue;const x=s.x0+(s.x1-s.x0)*p,y=s.y0+(s.y1-s.y0)*p,z=24*(1-p)+Math.sin(p*Math.PI)*36,X=Math.round(x-camX),Y=Math.round(y-camY-z);
-      g.fillStyle='#e8c860';g.fillRect(X-2,Y,5,2);g.fillStyle='#ff8a2a';g.fillRect(X-1,Y-2,3,2);g.fillStyle='#ffe27a';g.fillRect(X,Y-3-(Math.floor(T*20)%2),1,1)}
+    const glowAt=(X,Y,r,a,rgb)=>{g.globalCompositeOperation='lighter';const gl=g.createRadialGradient(X,Y,0,X,Y,r);gl.addColorStop(0,`rgba(${rgb},${a})`);gl.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gl;g.fillRect(X-r,Y-r,r*2,r*2);g.globalCompositeOperation='source-over'};
+    /* flickering tongues of flame rising from a point: each column licks up and down on its own */
+    const flame=(X,Y,w,h,ph)=>{for(let i=-w;i<=w;i++){const k=1-Math.abs(i)/(w+1),fh=Math.max(1,Math.round(h*k*(0.55+0.45*Math.sin(T*17+i*2.3+ph))+(Math.sin(T*31+i*5+ph)>0.6?2:0)));
+        g.fillStyle='#d8401a';g.fillRect(X+i,Y-fh,1,fh);g.fillStyle='#ff8a2a';g.fillRect(X+i,Y-Math.round(fh*0.75),1,Math.round(fh*0.75));g.fillStyle='#ffd24a';g.fillRect(X+i,Y-Math.round(fh*0.45),1,Math.round(fh*0.45));
+        if(k>0.6){g.fillStyle='#fff6c8';g.fillRect(X+i,Y-Math.round(fh*0.2),1,Math.max(1,Math.round(fh*0.2)))}}};
+    for(const s of this.straw){const X1=Math.round(s.x1-camX),Y1=Math.round(s.y1-camY),pp=clamp(s.t/s.dur,0,1);
+      /* the ring where it will land tightens as it falls */
+      const r=Math.round(7+5*(1-pp)+Math.sin(T*14)*1.2);g.fillStyle=`rgba(255,${Math.round(80+80*pp)},50,${0.45+0.4*pp})`;for(let a=0;a<TAU;a+=0.3)g.fillRect(Math.round(X1+Math.cos(a+T*2)*r*1.6),Math.round(Y1+Math.sin(a+T*2)*r*0.7),1,1);
+      glowAt(X1,Y1,14,0.12+0.2*pp,'255,120,40');
+      if(s.t<0||s.t>=s.dur)continue;const[x,y,z]=this.strawAt(s),X=Math.round(x-camX),Y=Math.round(y-camY-z),tilt=Math.round(Math.sin(T*9+s.x1)*1);
+      glowAt(X,Y-2,20,0.45,'255,150,60');
+      g.fillStyle='#6a4a20';g.fillRect(X-3,Y,7,2);g.fillStyle='#e8c860';g.fillRect(X-3,Y,7,1);g.fillStyle='#b8923e';g.fillRect(X-4+tilt,Y+1,2,1);g.fillRect(X+3,Y-1+tilt,2,1);g.fillStyle='#8a2a10';g.fillRect(X-1,Y+1,3,1);
+      flame(X,Y,3,9,s.x1)}
+    for(const f of this.fires){const X=Math.round(f.x-camX),Y=Math.round(f.y-camY),k=1-f.t/f.l;glowAt(X,Y-3,26*k+6,0.5*k,'255,130,40');
+      for(const[ox,sz]of[[-5,2],[0,3],[5,2]])flame(X+ox,Y,sz,Math.round((7+sz*2)*k)+1,ox);g.fillStyle='rgba(30,16,10,0.5)';g.fillRect(X-8,Y,17,1)}
+    for(const e of this.embers){const k=1-e.t/e.l,X=Math.round(e.x-camX),Y=Math.round(e.y-camY-e.z);if(X<-4||Y<-4||X>VW+4||Y>VH+4)continue;
+      const tw=0.6+0.4*Math.sin(e.t*30+e.c*9);g.globalCompositeOperation='lighter';g.fillStyle=`rgba(255,${Math.round(120+100*e.c)},40,${0.35*k*tw})`;g.fillRect(X-1,Y-1,3,3);
+      g.fillStyle=`rgba(255,${Math.round(200+55*e.c)},${Math.round(120*k)},${k*tw})`;g.fillRect(X,Y,1,1);g.globalCompositeOperation='source-over'}
     if(this.dead||this.state==='dormant'||this.state==='under')return;
     const X=Math.round(this.x-camX),Y=Math.round(this.y-camY-this.z-42+(this.state==='rise'?(1-this.rise)*58:this.sink*58));g.globalCompositeOperation='lighter';
     const gl=g.createRadialGradient(X,Y,0,X,Y,30);gl.addColorStop(0,'rgba(255,190,80,0.3)');gl.addColorStop(1,'rgba(255,190,80,0)');g.fillStyle=gl;g.fillRect(X-30,Y-30,60,60);g.globalCompositeOperation='source-over'}
@@ -5928,7 +5898,7 @@ const DBG_CATS=[
     {label:'Wild Cliffs top',act:warp('wild',[220,330],'up')},
     {label:'Sundown Ridge',act:warp('ridge',[RG_W-40,RG_PY],'left')},
     {label:'Astral Islands',act:warp('meadows',[MM_W-24,MM_PY],'left')},
-    {label:'Farmstead roofs',act:warp('meadows',[540,450],'up')},
+    {label:'Farmstead pond',act:warp('meadows',[512,420],'up')},
     {label:'Moon Crow',act:warp('meadows',[520,970],'left')},
     {label:'Boxing Bobcat',act:warp('meadows',[826,1024],'left')}]}];
 /* room layout: each group gets a heading and rows of up to four pads */
