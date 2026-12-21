@@ -4180,7 +4180,7 @@ const RG_SPIRIT_TALK=[
   {who:'WS',say:'[Wild Spirit: placeholder, a second line]'},
   {who:'WS',say:'[Wild Spirit: placeholder, a last line before the Meadows of Memory]'},
   {say:'[Porridge: placeholder reply]'}];
-const WS_CW=120,WS_CH=110,WS_X=150;          /* sprite canvas size; WS_X = where in the world he hangs (with parallax) */
+const WS_CW=120,WS_CH=110,WS_X=262,WS_GY=297; /* sprite canvas size; WS_X = where in the world he hangs (with parallax); WS_GY = the cliff top he rises behind */
 const WS={sky:true,on:false,grow:false,ap:0,sx:0,ty:0,hz:0,talkH:0,
   get x(){return camX+WS.sx},get y(){return camY+WS.ty+50},
   side(){return VW-(WS.sx+38)-6>=110},boxW(){return this.side()?VW-(WS.sx+38)-6:VW-26},boxY(h){return this.side()?clamp(WS.ty+30,4,VH-h-30):clamp(WS.hz+12,4,VH-h-30)}};
@@ -4266,7 +4266,7 @@ return wsPaint})();
 function rgSpirit(g,T,hz){const ret=rgRet(rgK()),ap=RG.spiritMet&&!WS.on?1:WS.ap,a=ap*ret;if(a<=0)return;
   const v=(1-Math.cos(T*TAU/4.2))/2,b=v<0.5?0:1;                        /* one slow breath every 4.2 s */
   const c=WS_CACHE[b]||(WS_CACHE[b]=wsPaint(b));
-  const sx=Math.round(VW/2+(WS_X-(camX+VW/2))*0.3),ty=Math.max(0,hz-80),x0=sx-60;WS.sx=sx;WS.ty=ty;WS.hz=hz;
+  const sx=Math.round(VW/2+(WS_X-(camX+VW/2))*0.6),ty=Math.round(WS_GY-camY)-94,x0=sx-60;   /* close behind the cliff edge, his fading half sunk below it */WS.sx=sx;WS.ty=ty;WS.hz=hz;
   g.globalCompositeOperation='lighter';const gl=g.createRadialGradient(sx,ty+50,0,sx,ty+50,64);gl.addColorStop(0,`rgba(110,210,130,${a*(0.09+0.03*v)})`);gl.addColorStop(1,'rgba(110,210,130,0)');g.fillStyle=gl;g.fillRect(sx-64,ty-14,128,128);g.globalCompositeOperation='source-over';
   if(ap<1){g.globalAlpha=a;for(let r=0;r<WS_CH;r+=2){const off=Math.round(Math.sin(r*0.3+T*6)*(1-ap)*10);g.drawImage(c,0,r,WS_CW,2,x0+off,ty+r,WS_CW,2)}g.globalAlpha=1;
     if(Math.random()<0.8)RGPART.push({x:sx+mr(-34,34),y:ty+mr(20,100),vy:-mr(6,16),vx:mr(-3,3),t:0,l:mr(0.8,1.5),c:[170,255,190]})}

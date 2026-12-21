@@ -49,7 +49,7 @@ Porridge waking on her dog bed in the living room with her two dads.
 - Sundown Ridge: `rgK()` is progress west (0 day .. 1 end). Phases: sunset (`K_SET`), dissolve,
   aurora + crystal bridge (`RG_XB`..`RG_XE`), memories in the sky (`MEM_ART`, `rgMemories`), then the
   illusion ends into a natural night (`K_RET`). The west end is blocked until the Meadows of Memory exists.
-- Wild Spirit, first appearance: just past the west end of the crystal bridge, at night, he materializes in the sky
+- Wild Spirit, first appearance: just past the west end of the crystal bridge, at night, he materializes close behind the cliff edge near Porridge (`WS_X`, `WS_GY`)
   (`rgSpirit`; his look, a spined wolf-beast face on, no mouth, a dark jawline, a wreath of leaves around his neck, fading below the waist, is
   `spirit` inside `wsPaint`; breathing idle) and speaks (`RG_SPIRIT_TALK`, `rgSpiritScene`). `RG.spiritMet`
   is saved; after the scene he stays in the sky. His speech box sits beside him (`WS.sky` in `drawDialogue`).
