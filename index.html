@@ -4135,7 +4135,7 @@ RG.post=(g,T,DX,DY)=>{RG.dxy=[DX,DY];const k=rgK();if(k<=0.02)return;const c=rgT
     for(const f of RGFF){const fx=Math.round(f.x+Math.sin(T*f.s+f.p)*10-camX),fy=Math.round(f.y+Math.cos(T*f.s*0.7+f.p)*6-camY),a=na*(0.5+0.5*Math.sin(T*3+f.p));if(fx<-4||fx>VW+4)continue;
       const cc=f.p<2?'200,255,230':f.p<4?'210,220,255':'255,230,250';g.fillStyle=`rgba(${cc},${a})`;g.fillRect(fx,fy,1,1);g.fillStyle=`rgba(${cc},${a*0.3})`;g.fillRect(fx-1,fy,3,1);g.fillRect(fx,fy-1,1,3)}
     g.globalCompositeOperation='source-over'}
-  /* the far west end fades into a silver night mist, through which the way leads on to the Meadows of Memory */
+  /* the far west end fades into a silver night mist, through which the way leads on to the Astral Islands */
   const ex=Math.round(RG_WEND+90-camX);if(ex>-10){const gl=g.createLinearGradient(ex,0,ex-120,0);gl.addColorStop(0,'rgba(170,186,230,0)');gl.addColorStop(1,'rgba(170,186,230,0.75)');g.fillStyle=gl;g.fillRect(0,0,Math.min(VW,ex+1),VH)}};
 const RGFF=Array.from({length:80},(_,i)=>({x:RG_WEND+hash(i,7)*(rgXk(0.48)-RG_WEND),y:rgRim(0)+10+hash(i,8)*76,s:0.5+hash(i,9),p:hash(i,10)*6}));
 /* the clifftop: rim, path, and a hedge of bushes, rocks and trees along the south, until the ground turns to crystal */
@@ -4320,7 +4320,7 @@ function wsExcl(g,dt){if(!WS.excl)return;WS.excl+=dt;const X=Math.round(dog.x-ca
   if(!RG.spiritMet&&!WS.on&&!intro.on&&!trans&&!dog.borji&&dog.x<RG_XE-56)rgSpiritScene()}}
 /* the birds and the "!" draw last, over the world and the night tint */
 {const post=RG.post;let last=performance.now();RG.post=(g,T,DX,DY)=>{post(g,T,DX,DY);const n=performance.now(),dt=Math.min(0.05,(n-last)/1000);last=n;wsBirds(g,dt);wsExcl(g,dt)}}
-/* ==================== The Meadows of Memory: islands of meadow and old farmhouses joined by crystal floors, floating in the night sky ==================== */
+/* ==================== The Astral Islands: islands of meadow and old farmhouses joined by crystal floors, floating in the night sky ==================== */
 /* ---- the Moon Crow: a crow in huge sunglasses. It looks up, catches moonlight in its lenses, charges, then fires it at Porridge in a straight beam ---- */
 const MCROW_SEE=150,MCROW_LEN=420;
 class MoonCrow{
@@ -4487,41 +4487,102 @@ function makeFarmhouse(v){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(src[i])continue;if((x>0&&src[i-1])||(x<W-1&&src[i+1])||(y>0&&src[i-W])||(y<H-1&&src[i+W])){D[i*4]=14;D[i*4+1]=10;D[i*4+2]=16;D[i*4+3]=255}}
   g.putImageData(im,0,0);return{img:c,W,H,by:H-3,...out}}
 
-WORLD_W=1120;WORLD_H=600;
-const MM=newMap('meadows');MAPS.meadows=MM;useMap(MM);MM.name='Meadows of Memory';MM.noLeaves=true;MM.wind=0.03;
-const MM_W=1120,MM_H=600,MM_PY=300;
-/* islands of meadow (x, y, rx, ry) */
-const MMI=[[1010,300,120,96],[730,200,118,84],[710,470,104,72],[410,320,150,112],[140,260,104,124]];
-const MMP=[[[MM_W+14,MM_PY],[1010,302],[900,290],[800,236],[720,214],[612,262],[520,312],[410,320],[292,302],[196,272],[130,258],[40,250]],
-  [[900,290],[826,380],[722,452],[620,428],[520,372],[470,346]]];
+WORLD_W=1120;WORLD_H=1240;
+const MM=newMap('meadows');MAPS.meadows=MM;useMap(MM);MM.name='Astral Islands';MM.noLeaves=true;MM.wind=0.03;
+/* the islands run from the entry in the south-east up to the north; MM_NY is how far the northern half extends above the first islands */
+const MM_NY=640,MM_W=1120,MM_H=600+MM_NY,MM_PY=300+MM_NY;
+/* islands (x, y, rx, ry): the first five, then the farmstead island, the north-east island and the north-west island */
+const MMI=[[1010,940,120,96],[730,840,118,84],[710,1110,104,72],[410,960,150,112],[140,900,104,124],
+  [548,446,214,150],[900,260,124,96],[250,170,156,104]];
+const MMP=[[[MM_W+14,MM_PY],[1010,942],[900,930],[800,876],[720,854],[612,902],[520,952],[410,960],[292,942],[196,912],[130,898],[40,890]],
+  [[900,930],[826,1020],[722,1092],[620,1068],[520,1012],[470,986]],
+  /* north from the central island, and from the barn island, up to the farmstead */
+  [[410,960],[428,860],[470,760],[512,660],[540,590]],
+  [[730,800],[706,700],[660,600]],
+  /* on from the farmstead to the north-east and north-west islands */
+  [[720,470],[790,400],[850,340],[884,300]],
+  [[376,480],[330,380],[288,280],[256,200],[244,80]],
+  /* a farm track through the farmstead, joining the walkways */
+  [[540,590],[548,500],[600,462],[720,470]],[[548,500],[470,470],[376,480]]];
 MM.paths=MMP;
-function mmIsle(x,y){for(const[cx,cy,rx,ry]of MMI){const n=(vnoise(x,y,22)-0.5)*0.5+(vnoise(x+70,y,7)-0.5)*0.12;if(((x-cx)/rx)**2+((y-cy)/ry)**2<1+n)return true}return false}
-/* the crystal floors: broad walkways along the paths, plus a crystal plaza between the islands */
-function mmCrys(x,y){if(pathDist(x,y,MMP)<17+(vnoise(x,y,12)-0.5)*6)return true;return((x-575)/62)**2+((y-330)/44)**2<1}
-const MMG=new Uint8Array(MM_W*MM_H);for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++)MMG[y*MM_W+x]=mmIsle(x,y)?1:mmCrys(x,y)?2:0;
+/* the farmstead: lofts, rooftops and a lookout tower that Porridge can jump up onto and between.
+   Each is a raised deck (x0..x1, yt..yb) standing h pixels above the ground, with its wall facing south */
+const MM_ST=[
+  {x0:396,x1:448,yt:372,yb:398,h:24,k:'granary'},
+  {x0:466,x1:556,yt:336,yb:384,h:34,k:'barn'},
+  {x0:574,x1:626,yt:378,yb:402,h:18,k:'shed'},
+  {x0:642,x1:678,yt:326,yb:350,h:46,k:'tower'},
+  {x0:858,x1:930,yt:206,yb:232,h:30,k:'house'}];
+function mmIsle(x,y){for(const[cx,cy,rx,ry]of MMI){const a=((x-cx)/rx)**2+((y-cy)/ry)**2;if(a>1.5)continue;const n=(vnoise(x,y,22)-0.5)*0.5+(vnoise(x+70,y,7)-0.5)*0.12;if(a<1+n)return true}return false}
+/* the crystal floors: broad walkways along the paths, plus a crystal plaza between the first islands */
+function mmCrys(x,y){if(pathDist(x,y,MMP)<17+(vnoise(x,y,12)-0.5)*6)return true;return((x-575)/62)**2+((y-970)/44)**2<1}
+/* 0 sky, 1 grass, 2 crystal, 3 raised deck, 4 a building's wall (slide down it), 5 a deck's railing (a wall) */
+const MMG=new Uint8Array(MM_W*MM_H),MMS=new Uint8Array(MM_W*MM_H);
+for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++)MMG[y*MM_W+x]=mmIsle(x,y)?1:mmCrys(x,y)?2:0;
+MM_ST.forEach((s,i)=>{for(let y=s.yt-3;y<s.yb+s.h;y++)for(let x=s.x0-3;x<s.x1+3;x++){const j=y*MM_W+x,inX=x>=s.x0&&x<s.x1;
+  MMG[j]=y>=s.yb?(inX?4:MMG[j]):(inX&&y>=s.yt?3:5);if(y<s.yb||inX)MMS[j]=i+1}});
 const mmG=(x,y)=>{x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||y>=MM_H)return 0;if(x>=MM_W)return Math.abs(y-MM_PY)<30?1:0;return MMG[y*MM_W+x]};
-MM.solid=(x,y)=>!mmG(x,y)||!mmG(x-4,y)||!mmG(x+4,y)||!mmG(x,y-3);
+const mmW=(x,y)=>{const v=mmG(x,y);return v===1||v===2||v===3};
+MM.solid=(x,y)=>!mmW(x,y)||!mmW(x-4,y)||!mmW(x+4,y)||!mmW(x,y-3);
+MM.face=(x,y)=>mmG(x,y)===4;
+MM.faceDrop=(x,y)=>{if(!MM.face(x,y))return null;for(let yy=Math.ceil(y);yy<MM_H-6;yy++)if(mmW(x,yy)&&mmW(x-4,yy)&&mmW(x+4,yy)&&mmW(x,yy-3)&&mmG(x,yy)!==3)return yy+4;return null};
 MM.level=()=>0;MM.spawn=[MM_W-24,MM_PY];
-MM.surface=(x,y)=>mmG(x,y)===2?'stone':pathDist(x,y,MMP)<8?'dirt':'grass';
+MM.surface=(x,y)=>{const v=mmG(x,y);return v===2?'stone':v===3?'wood':pathDist(x,y,MMP)<8?'dirt':'grass'};
 MM.exits=[{test:d=>d.x>=MM_W-8&&Math.abs(d.y-MM_PY)<26,to:'ridge',at:[RG_WEND+14,rgPY(RG_WEND+14)],face:'right',push:null}];
 /* farmhouses, trees, bushes, hay */
-const MM_HOUSES=[],MM_CROW=[400,340];
-{const okP=(x,y,m)=>mmG(x,y)===1&&mmG(x-m,y)===1&&mmG(x+m,y)===1&&mmG(x,y-m*0.6)===1&&mmG(x,y+4)===1&&pathDist(x,y,MMP)>20;
- [[762,176,1],[700,506,2],[452,264,0],[150,222,3]].forEach(([x,y,v])=>{const art=makeFarmhouse(v),h={x,y,...art};rocks.push(h);MM_HOUSES.push(h);
+const MM_HOUSES=[],MM_CROW=[400,980];
+const mmNearST=(x,y,m)=>MM_ST.some(s=>x>s.x0-m&&x<s.x1+m&&y>s.yt-m*2&&y<s.yb+s.h+m);
+{const okP=(x,y,m)=>mmG(x,y)===1&&mmG(x-m,y)===1&&mmG(x+m,y)===1&&mmG(x,y-m*0.6)===1&&mmG(x,y+4)===1&&pathDist(x,y,MMP)>20&&!mmNearST(x,y,m+10);
+ [[762,816,1],[700,1146,2],[452,904,0],[150,862,3]].forEach(([x,y,v])=>{const art=makeFarmhouse(v),h={x,y,...art};rocks.push(h);MM_HOUSES.push(h);
    const hw=(h.W>>1)-10;for(let dx=-hw;dx<=hw;dx+=8)for(const dy of[-4,-14])colliders.push({x:x+dx,y:y+dy,r:6})});
- for(let i=0,n=0;i<900&&n<10;i++){const x=rr(20,MM_W-20),y=rr(40,MM_H-10);if(!okP(x,y,16)||hitsCollider(x,y,30)||Math.hypot(x-MM_CROW[0],y-MM_CROW[1])<110)continue;
+ for(let i=0,n=0;i<1800&&n<18;i++){const x=rr(20,MM_W-20),y=rr(40,MM_H-10);if(!okP(x,y,16)||hitsCollider(x,y,30)||Math.hypot(x-MM_CROW[0],y-MM_CROW[1])<110||mmNearST(x,y,40)||(x>340&&x<740&&y>290&&y<560))continue;
    if(MM_HOUSES.some(h=>Math.abs(h.x-x)<(h.W>>1)+14&&y<h.y+16&&y>h.y-h.H))continue;addTree(x,y,rnd()<0.4);n++}
- for(let i=0,n=0;i<900&&n<16;i++){const x=rr(20,MM_W-20),y=rr(40,MM_H-10);if(!okP(x,y,10)||hitsCollider(x,y,16))continue;const r=ri(7,10);const art=makeBush(r,rnd()<0.3);const b={x:Math.round(x),y:Math.round(y),r,...art};bushes.push(b);colliders.push({x:b.x,y:b.y-3,r:r-1});n++}
- /* old hay bales, grey with age, near the farmhouses */
+ for(let i=0,n=0;i<1800&&n<28;i++){const x=rr(20,MM_W-20),y=rr(40,MM_H-10);if(!okP(x,y,10)||hitsCollider(x,y,16))continue;const r=ri(7,10);const art=makeBush(r,rnd()<0.3);const b={x:Math.round(x),y:Math.round(y),r,...art};bushes.push(b);colliders.push({x:b.x,y:b.y-3,r:r-1});n++}
+ /* old hay bales, grey with age, near the farmhouses and up in the barn loft */
  const hay=()=>{const c=mk(16,14),g=c.getContext('2d');ell(g,8,8,7,5,'#2a1e0e');ell(g,8,7,6,5,'#7e7258');ell(g,7,6,4,3,'#9a8c6a');g.fillStyle='#5a5040';g.fillRect(3,7,10,1);g.fillRect(4,9,8,1);return{img:c,W:16,H:14,by:12}};
- for(const h of MM_HOUSES)for(let k=0;k<2;k++){const x=h.x+(k?1:-1)*((h.W>>1)+8)+ri(-4,4),y=h.y+ri(-6,6);if(mmG(x,y)!==1||hitsCollider(x,y,8))continue;rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}}
+ for(const h of MM_HOUSES)for(let k=0;k<2;k++){const x=h.x+(k?1:-1)*((h.W>>1)+8)+ri(-4,4),y=h.y+ri(-6,6);if(mmG(x,y)!==1||hitsCollider(x,y,8))continue;rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}
+ for(const[x,y]of[[478,350],[492,348],[544,352]]){rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}
+ for(const[x,y]of[[404,446],[620,436],[700,412]]){if(mmG(x,y)===1&&!hitsCollider(x,y,8)){rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}}
+ /* treats left up high: a few on the barn loft and the shed roof, more on the lookout and the farmhouse balcony */
+ for(const[x,y]of[[512,364],[528,368],[600,392],[422,386],[656,338],[664,342],[872,220],[916,220]])critters.push(new Loot(x,y,1));
+ critters.push(new Kibble(660,334))}
+/* plank colours for the farmstead buildings */
+const MM_WOOD={barn:'#8a3a2e',granary:'#8a8070',shed:'#7a6248',tower:'#6a5a46',house:'#a8a294'};
 (function genMeadows(){const gc=MM.ground.getContext('2d'),img=gc.createImageData(MM_W,MM_H),D=img.data;
   const GR=[[34,66,34],[41,80,39],[50,94,45],[62,108,52],[78,126,60],[96,142,66]],DIRT=[[92,70,46],[106,82,54],[124,97,64],[142,113,76]],CRY=[[150,206,240],[156,226,214],[186,190,246]];
+  const hex=(h,k)=>{const n=parseInt(h.slice(1),16);return[((n>>16)&255)*k,((n>>8)&255)*k,(n&255)*k].map(v=>Math.max(0,Math.min(255,Math.round(v))))};
+  const grass=(x,y)=>{const n=vnoise(x,y,26)*0.6+vnoise(x+300,y+90,7)*0.4;return GR[clamp(Math.floor(n*3.4+0.6+(hash(x,y)-0.5)*0.9),0,5)]};
   for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++){const i=(y*MM_W+x)*4,g=MMG[y*MM_W+x];let c,a=255;
-    if(g===1){const n=vnoise(x,y,26)*0.6+vnoise(x+300,y+90,7)*0.4;c=GR[clamp(Math.floor(n*3.4+0.6+(hash(x,y)-0.5)*0.9),0,5)];
+    if(g>=3){const s=MM_ST[MMS[y*MM_W+x]-1],W=MM_WOOD[s.k];
+      if(g===3){/* the deck: weathered boards, a gap here and there, moss creeping in */
+        const u=x-s.x0,col=Math.floor(u/5),seg=Math.floor((y-s.yt+hash(col,s.yt)*30)/26),dy=u%5,end=Math.floor(y-s.yt+hash(col,s.yt)*30)%26===0;
+        c=hex('#8e7656',0.72+hash(col,seg+s.x0)*0.34);if(dy===4||end)c=[48,36,28];else if(dy===0)c=c.map(v=>Math.min(255,v+14));
+        if(hash(col,seg*3+s.yt)<0.05&&dy<4)c=[18,14,16];
+        if(vnoise(x,y,8)>0.72&&dy<4)c=c.map((v,k)=>Math.round(v*0.7+[60,96,50][k]*0.3));
+        if(y>=s.yb-1)c=[184,168,136]}
+      else if(g===5){/* railing round the deck, broken in places */
+        const top=y<s.yt,post=top?(x-s.x0)%8===0:(y-s.yt)%8===0,brk=vnoise(x*0.6,y*0.6+s.x0,7)<0.28;
+        c=brk?[40,32,26]:post?[118,98,72]:[78,62,46];if((top&&y===s.yt-3)||(!top&&(x===s.x0-3||x===s.x1+2)))c=brk?[40,32,26]:[150,128,96]}
+      else{/* the building's front wall */
+        const dy=y-s.yb,u=x-s.x0,w=s.x1-s.x0,cx=u-w/2;
+        if(s.k==='tower'){/* stilts and cross-braces, with the grass showing through */
+          c=grass(x,y).map(v=>v*0.6);const legs=[2,12,w-14,w-4];for(const l of legs)if(u>=l&&u<l+3)c=hex(W,u===l?1.15:0.85);
+          for(const[ya,yb2]of[[4,22],[24,42]])for(const[la,lb]of[[2,12],[w-14,w-4],[12,w-14]]){const t=(dy-ya)/(yb2-ya);if(t<0||t>1)continue;const xa=la+1+(lb-la)*t,xb=lb+1-(lb-la)*t;if(Math.abs(u-xa)<1||Math.abs(u-xb)<1)c=hex(W,0.95)}
+          if(dy<3)c=hex(W,0.7)}
+        else{const vert=s.k==='barn'||s.k==='shed';
+          if(vert){const pl=Math.floor(u/5);c=hex(W,0.75+hash(pl,s.x0)*0.3);if(u%5===4)c=hex(W,0.5)}else{c=hex(W,dy%4===3?0.55:0.78+hash(Math.floor(u/20),Math.floor(dy/4)+s.yt)*0.25)}
+          c=c.map(v=>Math.round(v*(1-0.25*dy/s.h)));
+          if(s.k==='barn'){if(Math.abs(cx)<13&&dy>=7){c=[12,10,14];if(Math.abs(Math.abs(cx)-(dy-7)*13/(s.h-7))<1)c=[216,208,192]}if(u<2||u>=w-2||Math.abs(Math.abs(cx)-13)<1&&dy>=6)c=[216,208,192]}
+          if(s.k==='granary'&&Math.abs(cx)<4&&dy>=8)c=[12,10,14];
+          if(s.k==='shed'&&dy>=3&&u>3&&u<w-4&&Math.abs(cx)>2){c=[14,12,16];if(hash(u,3)<0.12)c=[60,48,36]}
+          if(s.k==='house'){if(Math.abs(cx)<5&&dy>=12)c=[12,10,14];for(const wx of[10,w-20])if(u>=wx&&u<wx+10&&dy>=6&&dy<16){c=[12,10,18];if((dy===9||dy===12)&&u>wx-1)c=[138,112,80]}}
+          if(dy<2)c=[30,24,20]}
+        if(dy>=s.h-1)c=[24,20,20]}
+      D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=255;continue}
+    if(g===1){c=grass(x,y);
       const pd=pathDist(x,y,MMP)+(vnoise(x,y,9)-0.5)*7;if(pd<8.5)c=DIRT[clamp(Math.floor(vnoise(x+50,y,5)*2.2+(hash(x+7,y)-0.5)*1.3+(pd<5?0.8:0)),0,3)];else if(pd<10.5&&hash(x,y+3)<0.5)c=[80,86,46];
       /* the island's edge: a bright lip on top, a short earthen face hanging below */
-      let up=0,dn=0;for(let k=1;k<=4;k++){if(!dn&&(y+k>=MM_H||MMG[(y+k)*MM_W+x]!==1))dn=k;if(!up&&(y-k<0||MMG[(y-k)*MM_W+x]!==1))up=k}
+      let up=0,dn=0;for(let k=1;k<=4;k++){const vd=y+k>=MM_H?0:MMG[(y+k)*MM_W+x],vu=y-k<0?0:MMG[(y-k)*MM_W+x];if(!dn&&(vd===0||vd===2))dn=k;if(!up&&(vu===0||vu===2))up=k}
       if(up===1)c=[30,34,26];else if(up===2)c=[150,186,96];else if(up===3)c=[118,160,78];
       if(dn===1)c=[30,34,26];else if(dn===2)c=[104,148,70]}
     else if(g===2){/* clear crystal panels: the night sky shows through */
@@ -4532,11 +4593,12 @@ const MM_HOUSES=[],MM_CROW=[400,340];
       let d=0;for(let k=1;k<=9;k++)if(y-k>=0&&MMG[(y-k)*MM_W+x]===1){d=k;break}
       if(d){const n2=hash(x,y*3)*14,k3=d/9;c=[Math.round(78-k3*36+n2),Math.round(70-k3*32+n2),Math.round(74-k3*28+n2)];if(d>=8)c=[24,22,30];if(((x+Math.floor(y/3))%7)===0)c=c.map(q=>q-14)}else a=0}
     if(a===0){D[i+3]=0;continue}D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=a}
+  /* each building throws a shadow onto the ground in front of it */
+  for(const s of MM_ST)for(let y=s.yb+s.h;y<s.yb+s.h+7;y++)for(let x=s.x0-2;x<s.x1+2;x++){if(y>=MM_H||MMG[y*MM_W+x]!==1)continue;const i=(y*MM_W+x)*4,f=0.55+0.45*(y-s.yb-s.h)/7;D[i]*=f;D[i+1]*=f;D[i+2]*=f}
   gc.putImageData(img,0,0);
-  const P=(x,y,c)=>{gc.fillStyle=c;gc.fillRect(x,y,1,1)},open=(x,y)=>mmG(x,y)===1&&mmG(x,y+4)===1&&mmG(x,y-4)===1&&pathDist(x,y,MMP)>11;
-  for(let i=0;i<3000;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y+1,'#264a24');P(x+2,y+1,'#264a24');P(x+1,y,'#6aa452');P(x+1,y+1,'#4e8a40')}
-  const fl=['#f4f0e8','#f2d24a','#b58ad8','#ec86a4','#9ec8f0'];for(let i=0;i<500;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y,fl[ri(0,4)]);P(x,y+1,'#2f6a2a')}
-  /* fences along some of the island edges near the houses */
+  const P=(x,y,c)=>{gc.fillStyle=c;gc.fillRect(x,y,1,1)},open=(x,y)=>mmG(x,y)===1&&mmG(x,y+4)===1&&mmG(x,y-4)===1&&pathDist(x,y,MMP)>11&&!mmNearST(x,y,4);
+  for(let i=0;i<6000;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y+1,'#264a24');P(x+2,y+1,'#264a24');P(x+1,y,'#6aa452');P(x+1,y+1,'#4e8a40')}
+  const fl=['#f4f0e8','#f2d24a','#b58ad8','#ec86a4','#9ec8f0'];for(let i=0;i<1000;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y,fl[ri(0,4)]);P(x,y+1,'#2f6a2a')}
   /* broken-down fences: rails missing, posts leaning */
   for(const h of MM_HOUSES){const hw=(h.W>>1)+12;for(let x=h.x-hw;x<=h.x+hw;x+=2){const y=h.y+16;if(!open(x,y)||Math.abs(x-h.x)<14)continue;const gap=vnoise(x,h.y,10)<0.4;if(!gap){P(x,y-4,'#6a5640');if(hash(x,h.y)<0.7)P(x,y-2,'#6a5640')}if(x%8===0&&hash(x,y)<0.8){gc.fillStyle='#4a3a28';const l=hash(x,y+1)<0.3?1:0;gc.fillRect(x,y-6,1,4);gc.fillRect(x+l,y-2,1,3)}}}
   const sh=gc.getImageData(0,0,MM_W,MM_H),S=sh.data;const shade=(cx,cy,rx,ry,f)=>{for(let y=Math.floor(cy-ry);y<=cy+ry;y++){if(y<0||y>=MM_H)continue;for(let x=Math.floor(cx-rx);x<=cx+rx;x++){if(x<0||x>=MM_W)continue;const a=(x-cx)/rx,b=(y-cy)/ry;if(a*a+b*b>=1)continue;const i=(y*MM_W+x)*4;if(S[i+3]<255)continue;S[i]*=f;S[i+1]*=f;S[i+2]*=f*1.05}}};
@@ -4552,7 +4614,7 @@ MM.back=(g,T)=>{const gr=g.createLinearGradient(0,0,0,VH);gr.addColorStop(0,'#0c
     gl.addColorStop(0,`rgba(${c},0)`);gl.addColorStop(0.5,`rgba(${c},${0.06+0.03*Math.sin(T*0.5+k)})`);gl.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gl;g.fillRect(0,y0-30,VW,60)}
   g.globalCompositeOperation='source-over'};
 /* night falls over everything; the windows, Porridge's glow, fireflies and the crow's light show through it */
-const MM_FF=Array.from({length:60},(_,i)=>({x:hash(i,51)*MM_W,y:hash(i,52)*MM_H,s:0.5+hash(i,53),p:hash(i,54)*6}));
+const MM_FF=Array.from({length:120},(_,i)=>({x:hash(i,51)*MM_W,y:hash(i,52)*MM_H,s:0.5+hash(i,53),p:hash(i,54)*6}));
 MM.post=(g,T,DX,DY)=>{g.globalCompositeOperation='multiply';g.fillStyle='rgb(118,128,180)';g.fillRect(0,0,VW,VH);
   g.globalCompositeOperation='lighter';
   const X=DX,Y=DY-8,gl=g.createRadialGradient(X,Y,0,X,Y,46);gl.addColorStop(0,'rgba(235,245,255,0.2)');gl.addColorStop(1,'rgba(235,245,255,0)');g.fillStyle=gl;g.fillRect(X-46,Y-46,92,92);
@@ -4648,7 +4710,7 @@ class BoxBobcat{
     if(this.hp<this.maxHp)for(let i=0;i<this.maxHp;i++){g.fillStyle='#1a1418';g.fillRect(X-this.maxHp*2+i*4,Y-38,4,4);g.fillStyle=i<this.hp?'#e8485a':'#4a3038';g.fillRect(X-this.maxHp*2+1+i*4,Y-37,2,2)}
     if(wind&&Math.floor(this.t*20)%2){g.fillStyle='#1e1630';g.fillRect(X-1,Y-48,3,7);g.fillRect(X-1,Y-40,3,3);g.fillStyle='#ff6a5a';g.fillRect(X,Y-47,1,5);g.fillRect(X,Y-39,1,1)}}}
 /* one Moon Crow in the central meadow, one Boxing Bobcat on the south island by the cottage */
-const MM_BOB=[748,446];
+const MM_BOB=[748,1086];
 MM.enemies.push(new MoonCrow(...MM_CROW),new BoxBobcat(...MM_BOB));
 /* Sundown Ridge's west end now leads on into the meadows */
 RG.exits.push({test:d=>d.x<=36&&Math.abs(d.y-rgPY(d.x))<30,to:'meadows',at:[MM_W-24,MM_PY],face:'left',push:null});
@@ -5313,7 +5375,7 @@ const BRYN_LINES_1=[
   {who:'BRYN',say:'I fear that if you remain too long, it will possess you too.'},
   {say:'What do I do?'},
   {who:'BRYN',say:'You must return to where you first woke, Porridge.'},
-  {who:'BRYN',say:'And face the Wild Spirit itself, in the Meadows of Memory.'},
+  {who:'BRYN',say:'And face the Wild Spirit itself, in the Astral Islands.'},
   {who:'BRYN',say:'The way back lies beyond your reach.'},
   {who:'BRYN',say:'Take a little of an owl\'s lift. It will carry you where your paws cannot.'}];
 const BRYN_LINES_2=[
@@ -5481,9 +5543,10 @@ const PADS=[
   {label:'Wild Cliffs',col:'#6aa452',act:warp('wild',[340,1220],'left')},
   {label:'Wild Cliffs top',col:'#6aa452',act:warp('wild',[220,330],'up')},
   {label:'Sundown Ridge',col:'#e8a04a',act:warp('ridge',[RG_W-40,RG_PY],'left')},
-  {label:'Meadows of Memory',col:'#7a8ad8',act:warp('meadows',[MM_W-24,MM_PY],'left')},
-  {label:'Moon Crow',col:'#3a3a5a',act:warp('meadows',[520,330],'left')},
-  {label:'Boxing Bobcat',col:'#c08850',act:warp('meadows',[826,384],'left')},
+  {label:'Astral Islands',col:'#7a8ad8',act:warp('meadows',[MM_W-24,MM_PY],'left')},
+  {label:'Farmstead rooftops',col:'#a87a5a',act:warp('meadows',[540,450],'up')},
+  {label:'Moon Crow',col:'#3a3a5a',act:warp('meadows',[520,970],'left')},
+  {label:'Boxing Bobcat',col:'#c08850',act:warp('meadows',[826,1024],'left')},
   {label:'Wild Spirit',col:'#6aa452',act:()=>{RG.beatDone=true;RG.spiritMet=false;RG.journey=false;WS.on=false;WS.ap=0;WS.burst=null;WS.excl=0;WS_BIRDS.length=0;warp('ridge',[RG_XE+40,RG_PY],'left')()}},
   {label:'Title screen',col:'#f2d24a',act:()=>{if(hasSave())openTitle();else showBanner('No save yet')}},
   {label:'Clear save',col:'#f2d24a',act:()=>{clearSave();showBanner('Save cleared')}},
@@ -5677,6 +5740,8 @@ function loadGame(){let d;try{d=JSON.parse(localStorage.getItem(SAVE_KEY))}catch
   if(w.fox)FOX.away=true;if(w.gigi)GIGI.state=w.gigi;
   if(ICR.bridged){FLOES.length=0;IPLATS.length=0;ICR.ground=ICR.groundB;RRIP.length=0;ICR.safe=null;const r1=new Raccoon(236,292),r2=new Raccoon(548,308);r1.met=r2.met=true;ICR.enemies.push(new Bear(330,300),new Bear(468,300),r1,r2)}
   intro.on=false;intro.line=null;intro.t=10;startBanner=true;banner=null;
+  /* a save from before the Astral Islands grew north may point at open sky: start at the map's spawn instead */
+  if(d.map==='meadows'&&(!d.at||MM.solid(d.at[0],d.at[1])))d.at=MM.spawn;
   switchMap(MAPS[d.map],d.at,d.face);setMode('stand',3);dog.dead=false;dog.inv=0;return true}
 let saveT=0;
 function autosaveTick(dt){saveT+=dt;if(saveT<8)return;if(intro.on||trans||dog.dead||dog.borji||dog.fall||dog.slide||shop||choice||(M===AR&&AR.lock))return;saveT=0;saveGame()}
