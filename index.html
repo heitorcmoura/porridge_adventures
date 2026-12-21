@@ -4239,7 +4239,7 @@ function spirit(R,E,K,b){const{POLY,LN}=K,u=-b,U=y=>y<64?y+u:y;
   const RING=[];for(const[rx,ry,n,l,cy]of[[19,9,16,13,45],[14,6,12,10,45]])for(let i=0;i<n;i++){const t=-Math.PI+2*Math.PI*(i+0.5)/n+(q()-0.5)*0.12;
     RING.push({x:Math.sin(t)*rx,y:cy-Math.cos(t)*ry,a:t*0.95,l:l+q()*3,w:8+q()*2,P:pal(),front:Math.abs(t)>Math.PI/2})}
   RING.filter(f=>!f.front).forEach(f=>LEAF(f.x,f.y,f.a,f.l,f.w,f.P,1));
-  /* the head, face on: a broad wolf skull with ruffed cheeks, ears swept back like horns, jaws open, both eyes burning */
+  /* the head, face on: a broad wolf skull with ruffed cheeks, ears swept back like horns, no mouth, both eyes burning */
   for(const sg of[-1,1]){SPIKE(sg*10,18,sg*0.6,15,8,sg<0?1:0);for(const[y,a]of[[29,1.9],[33,2.2],[36,2.5]])SPIKE(sg*13,y,sg*a,7,5,sg<0?1:0)}
   POLY([[-13,U(22)],[-8,U(14)],[8,U(14)],[13,U(22)],[15,U(29)],[11,U(35)],[7,U(44)],[-7,U(44)],[-11,U(35)],[-15,U(29)]],SL[3]);
   POLY([[0,U(14)],[8,U(14)],[13,U(22)],[15,U(29)],[11,U(35)],[7,U(44)],[0,U(44)]],SL[4]);
@@ -4247,7 +4247,8 @@ function spirit(R,E,K,b){const{POLY,LN}=K,u=-b,U=y=>y<64?y+u:y;
   POLY([[-5,U(26)],[5,U(26)],[4,U(37)],[-4,U(37)]],SL[4]);POLY([[0,U(26)],[5,U(26)],[4,U(37)],[0,U(37)]],SL[5]);LN(2,U(27),2,U(34),SL[6]);
   POLY([[-3,U(34)],[3,U(34)],[2,U(37)],[-2,U(37)]],SL[1]);R(1,U(34),1,1,SL[5]);
   POLY([[-5,U(38)],[5,U(38)],[4,U(44)],[-4,U(44)]],SL[3]);POLY([[0,U(38)],[5,U(38)],[4,U(44)],[0,U(44)]],SL[4]);
-  LN(-5,U(39),5,U(39),'#1a0a10');R(-6,U(40),1,1,'#1a0a10');R(6,U(40),1,1,'#1a0a10');for(const x of[-3,2])POLY([[x,U(39.5)],[x+1.6,U(39.5)],[x+0.8,U(42)]],SL[7]);
+  /* no mouth: a dark line traces the jaw from each cheek down around the chin */
+  for(const sg of[-1,1]){LN(sg*12,U(29),sg*9,U(36),SL[1]);LN(sg*9,U(36),sg*5,U(43),SL[1]);R(sg>0?9:-10,U(36),1,1,SL[0])}LN(-5,U(43),5,U(43),SL[1]);
   POLY([[-6,U(45)],[6,U(45)],[4,U(47)],[-4,U(47)]],SL[2]);
   for(const sg of[-1,1]){LN(sg*11,U(21),sg*3,U(24),SL[1]);LN(sg*11,U(22),sg*3,U(25),SL[1]);POLY([[sg*10,U(23)],[sg*4,U(25)],[sg*4,U(27)],[sg*10,U(25)]],'#ff5a30');R(sg>0?5:-8,U(25),4,1,'#ffd8a0')}
   RING.filter(f=>f.front).forEach(f=>LEAF(f.x,f.y,f.a,f.l,f.w,f.P,f.x<-2?1:0))}
