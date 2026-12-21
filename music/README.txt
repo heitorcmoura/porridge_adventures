@@ -10,6 +10,8 @@ These are placeholder tracks. To use your own music, replace a file with one of 
   boss.mp3     The fight with possessed Loki
   sundown.mp3  Fades in from the moment the sun touches the horizon on Sundown Ridge,
                reaching full volume about 70% of the way west
+  journey.mp3  "Journey": starts when the Wild Spirit scatters into birds at the west end of the
+               crystal bridge, and plays on Sundown Ridge from then on
 
 Each file loops on its own. To play an intro once and then loop only one section, set loopStart
 and loopEnd (in seconds) for that track in MUSIC in index.html. The volume of each track can be
