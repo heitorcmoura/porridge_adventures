@@ -4235,9 +4235,10 @@ function spirit(R,E,K,b){const{POLY,LN}=K,u=-b,U=y=>y<64?y+u:y;
     POLY([[sg*20,U(80)],[sg*30,U(80)],[sg*31,U(84)],[sg*19,U(84)]],SL[sg<0?2:3]);for(const x of[20,23,26,29])POLY([[sg*x,U(84)],[sg*x+2*sg,U(84)],[sg*x+sg,U(89)]],SL[7])}
   /* the leaf mantle over his shoulders and down his arms */
   for(let i=0;i<18;i++){const sg=i%2?1:-1,y=44+q()*26,x=sg*(20+q()*10);LEAF(x,y,Math.PI+sg*(0.25+q()*0.4),13+q()*5,8+q()*2,pal(),sg<0?1:0)}
-  /* a collar of leaves across his shoulders, below the jaw */
-  for(const[rad,n,l,cy]of[[22,9,14,52],[17,7,12,50]])for(let i=0;i<n;i++){const t=-1.4+2.8*i/(n-1)+(q()-0.5)*0.1,x=Math.sin(t)*rad,y=cy-Math.cos(t)*rad*0.3;
-    LEAF(x,y,Math.PI-t*1.0,l+q()*3,8+q()*2,pal(),x<-2?1:0)}
+  /* a ring of leaves encircling his neck, each pointing outward: first the half behind his head */
+  const RING=[];for(const[rx,ry,n,l,cy]of[[19,9,16,13,45],[14,6,12,10,45]])for(let i=0;i<n;i++){const t=-Math.PI+2*Math.PI*(i+0.5)/n+(q()-0.5)*0.12;
+    RING.push({x:Math.sin(t)*rx,y:cy-Math.cos(t)*ry,a:t*0.95,l:l+q()*3,w:8+q()*2,P:pal(),front:Math.abs(t)>Math.PI/2})}
+  RING.filter(f=>!f.front).forEach(f=>LEAF(f.x,f.y,f.a,f.l,f.w,f.P,1));
   /* the head, face on: a broad wolf skull with ruffed cheeks, ears swept back like horns, jaws open, both eyes burning */
   for(const sg of[-1,1]){SPIKE(sg*10,18,sg*0.6,15,8,sg<0?1:0);for(const[y,a]of[[29,1.9],[33,2.2],[36,2.5]])SPIKE(sg*13,y,sg*a,7,5,sg<0?1:0)}
   POLY([[-13,U(22)],[-8,U(14)],[8,U(14)],[13,U(22)],[15,U(29)],[11,U(35)],[7,U(44)],[-7,U(44)],[-11,U(35)],[-15,U(29)]],SL[3]);
@@ -4245,9 +4246,11 @@ function spirit(R,E,K,b){const{POLY,LN}=K,u=-b,U=y=>y<64?y+u:y;
   POLY([[-4,U(15)],[4,U(15)],[3,U(24)],[-3,U(24)]],SL[5]);LN(1,U(16),1,U(23),SL[6]);
   POLY([[-5,U(26)],[5,U(26)],[4,U(37)],[-4,U(37)]],SL[4]);POLY([[0,U(26)],[5,U(26)],[4,U(37)],[0,U(37)]],SL[5]);LN(2,U(27),2,U(34),SL[6]);
   POLY([[-3,U(34)],[3,U(34)],[2,U(37)],[-2,U(37)]],SL[1]);R(1,U(34),1,1,SL[5]);
-  POLY([[-6,U(38)],[6,U(38)],[5,U(44)],[-5,U(44)]],'#2a0810');for(const x of[-5,-2,1,4])POLY([[x,U(38)],[x+1.6,U(38)],[x+0.8,U(41)]],SL[7]);for(const x of[-4,2])POLY([[x,U(44)],[x+1.6,U(44)],[x+0.8,U(41.5)]],SL[7]);
+  POLY([[-5,U(38)],[5,U(38)],[4,U(44)],[-4,U(44)]],SL[3]);POLY([[0,U(38)],[5,U(38)],[4,U(44)],[0,U(44)]],SL[4]);
+  LN(-5,U(39),5,U(39),'#1a0a10');R(-6,U(40),1,1,'#1a0a10');R(6,U(40),1,1,'#1a0a10');for(const x of[-3,2])POLY([[x,U(39.5)],[x+1.6,U(39.5)],[x+0.8,U(42)]],SL[7]);
   POLY([[-6,U(45)],[6,U(45)],[4,U(47)],[-4,U(47)]],SL[2]);
-  for(const sg of[-1,1]){LN(sg*11,U(21),sg*3,U(24),SL[1]);LN(sg*11,U(22),sg*3,U(25),SL[1]);POLY([[sg*10,U(23)],[sg*4,U(25)],[sg*4,U(27)],[sg*10,U(25)]],'#ff5a30');R(sg>0?5:-8,U(25),4,1,'#ffd8a0')}}
+  for(const sg of[-1,1]){LN(sg*11,U(21),sg*3,U(24),SL[1]);LN(sg*11,U(22),sg*3,U(25),SL[1]);POLY([[sg*10,U(23)],[sg*4,U(25)],[sg*4,U(27)],[sg*10,U(25)]],'#ff5a30');R(sg>0?5:-8,U(25),4,1,'#ffd8a0')}
+  RING.filter(f=>f.front).forEach(f=>LEAF(f.x,f.y,f.a,f.l,f.w,f.P,f.x<-2?1:0))}
 function wsPaint(b){const c=mk(WS_CW,WS_CH);const g=c.getContext('2d');
   sprite(g,60,6,false,OUT,(R,E)=>spirit(R,E,kit(R,E),b));
   const im=g.getImageData(0,0,120,110),D=im.data,O=(x,y)=>{if(x<0||x>=120||y<0)return true;const i=(y*120+x)*4;return D[i+3]===0||D[i]===6&&D[i+1]===8&&D[i+2]===10};
