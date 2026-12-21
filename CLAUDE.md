@@ -58,7 +58,7 @@ Porridge waking on her dog bed in the living room with her two dads.
 
 - Meadows of Memory (`MM`): islands of meadow with four abandoned farmsteads, each different (`makeFarmhouse(v)`: 0 farmhouse, 1 barn, 2 stone cottage, 3 leaning house + silo; `MM_HOUSES`) joined by crystal floors
   over a night sky (`MMI` islands, `MMP` paths, `mmG` 0 sky / 1 grass / 2 crystal). Night tint is in `MM.post`.
-  Music: Journey. Enemy: `class MoonCrow` (sunglasses; looks up, gathers moonlight, aims, fires a beam; 3 hp; one at `MM_CROW`).
+  Music: Journey. Enemy: `class MoonCrow` (sunglasses; looks up, gathers moonlight, aims, fires a beam; 3 hp; one at `MM_CROW`) and `class BoxBobcat` (boxing gloves; bounces, hops in zig-zag inside `BOB_AGGRO`, winds up with a "!" and jabs, sometimes twice; 3 hp; one at `MM_BOB`).
 
 ## Still to build
 - The rest of the Meadows of Memory: more of the area, and the way on west to the final fight.
