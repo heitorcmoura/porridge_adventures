@@ -410,12 +410,18 @@ function dogIdleAI(dt){
 const BJ_D=56,BJ_DUR=0.7,BJ_STEER=95,BJ_SMAX=34,BJ_ASSIST=11;
 const bjOk=(x,y)=>x>10&&x<WORLD_W-10&&y>18&&y<WORLD_H-6&&!M.solid(x,y)&&!hitsCollider(x,y,5);
 const isDrop=(x,y)=>(M.pit&&M.pit(x,y))||(M.face&&M.face(x,y));
+/* where a leap from (x0,y0) heading (dx,dy) really ends: short of a wall, short of anything the map says it can't pass
+   (M.jumpBlock), and, when it would land just off solid ground, already aimed at the spot it will settle on */
+function bjAim(x0,y0,dx,dy){let tx=x0+dx*BJ_D,ty=y0+dy*BJ_D;
+  /* jumping into a wall (not a drop) just comes up short */
+  if(!bjOk(tx,ty)&&!isDrop(tx,ty)){let f=0;for(let d=BJ_D-2;d>0;d-=2)if(bjOk(x0+dx*d,y0+dy*d)){f=d;break}tx=x0+dx*f;ty=y0+dy*f}
+  if(M.jumpBlock){const L=Math.hypot(tx-x0,ty-y0);for(let d=2;d<=L;d+=2)if(M.jumpBlock(x0,y0,tx,ty,x0+dx*d,y0+dy*d)){let f=0;for(let e=d-2;e>0;e-=2)if(bjOk(x0+dx*e,y0+dy*e)){f=e;break}tx=x0+dx*f;ty=y0+dy*f;break}}
+  if(!bjOk(tx,ty)&&!(M.pit&&M.pit(tx,ty))){const a=bjLand(tx,ty,{x0,y0});if(a&&Math.hypot(a[0]-tx,a[1]-ty)<=BJ_ASSIST){tx=a[0];ty=a[1]}}
+  return[tx,ty]}
 function startBorji(ix,iy){
   let dx,dy;if(ix||iy){const L=Math.hypot(ix,iy);dx=ix/L;dy=iy/L}else[dx,dy]=DIRV[dog.face];
   if(ix&&!iy)dog.face=ix>0?'right':'left';else if(iy&&!ix)dog.face=iy>0?'down':'up';
-  const x0=dog.x,y0=dog.y;let tx=x0+dx*BJ_D,ty=y0+dy*BJ_D;
-  /* jumping into a wall (not a drop) just comes up short */
-  if(!bjOk(tx,ty)&&!isDrop(tx,ty)){let f=0;for(let d=BJ_D-2;d>0;d-=2)if(bjOk(x0+dx*d,y0+dy*d)){f=d;break}tx=x0+dx*f;ty=y0+dy*f}
+  const x0=dog.x,y0=dog.y,[tx,ty]=bjAim(x0,y0,dx,dy);
   dog.borji={t:0,x0,y0,x1:tx,y1:ty,sx:0,sy:0,dx,dy,trail:0,plat:M.platAt?M.platAt(x0,y0):null};dog.atk=null;dog.jump=null;dog.vx=dog.vy=0;setMode('run',0);dog.phase=1.2;sfx('borji');
   for(let i=0;i<6;i++)addPart({x:x0+mr(-4,4),y:y0,z:1,vx:-dx*mr(10,30)+mr(-10,10),vy:-dy*mr(6,16)+mr(-4,4),vz:mr(6,16),g:40,life:0.4,max:0.4,col:'#d8c8a8'})}
 function bjLand(x,y,b){
@@ -446,9 +452,8 @@ function updateBorji(dt){
     const ix2=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),iy2=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
     let dx=b.dx,dy=b.dy;if(ix2||iy2){const L=Math.hypot(ix2,iy2);dx=ix2/L;dy=iy2/L}
     if(ix2&&!iy2)dog.face=ix2>0?'right':'left';else if(iy2&&!ix2)dog.face=iy2>0?'down':'up';
-    const x0=dog.x,y0=dog.y;let tx=x0+dx*BJ_D,ty=y0+dy*BJ_D;
     /* same rule as the first leap: aiming at a wall or past a cliff only carries her as far as she could really land (maybe nowhere) */
-    if(!bjOk(tx,ty)&&!isDrop(tx,ty)){let f=0;for(let d=BJ_D-2;d>0;d-=2)if(bjOk(x0+dx*d,y0+dy*d)){f=d;break}tx=x0+dx*f;ty=y0+dy*f}
+    const x0=dog.x,y0=dog.y,[tx,ty]=bjAim(x0,y0,dx,dy);
     dog.borji={t:0,x0,y0,x1:tx,y1:ty,sx:0,sy:0,dx,dy,trail:0,plat:b.plat,second:true,z0:dog.z,h:26};
     dog.phase=1.2;sfx('borji');sfx('flutter');
     for(let i=0;i<12;i++){const a=i/12*TAU;addPart({x:x0+Math.cos(a)*5,y:y0+Math.sin(a)*2,z:dog.z+2,vx:Math.cos(a)*mr(24,40),vy:Math.sin(a)*mr(10,18),vz:mr(-8,8),g:0,life:0.4,max:0.4,col:i%2?'#fff6c0':'#ffffff'})}
@@ -463,6 +468,9 @@ function updateBorji(dt){
     let f=b.sx*b.dx+b.sy*b.dy,l=-b.sx*b.dy+b.sy*b.dx;f=clamp(f,-BJ_SMAX,12);l=clamp(l,-30,30);b.sx=f*b.dx-l*b.dy;b.sy=f*b.dy+l*b.dx}
   const e=p*(2-p)*0.35+p*0.65,bx=b.x0+(b.x1-b.x0)*e,by=b.y0+(b.y1-b.y0)*e,wall=(x,y)=>M.solid(x,y)&&!(M.face&&M.face(x,y))&&!(M.pit&&(M.pit(x,y)||M.pit(x-6,y)||M.pit(x+6,y)||M.pit(x,y-6)||M.pit(x,y+6)));
   if((b.sx||b.sy)&&wall(bx+b.sx,by+b.sy)&&!wall(bx,by)){let k=1;while(k>0&&wall(bx+b.sx*k,by+b.sy*k))k-=0.125;k=Math.max(0,k);b.sx*=k;b.sy*=k}
+  /* nor can steering carry her through anything the map says a leap can't pass (checked all along the way, so a thin wall can't be skipped) */
+  if(M.jumpBlock&&(b.sx||b.sy)){const jb=k=>{const n=Math.ceil(Math.hypot(b.sx,b.sy)*k/1.5);for(let i=1;i<=n;i++){const q=k*i/n;if(M.jumpBlock(b.x0,b.y0,b.x1,b.y1,bx+b.sx*q,by+b.sy*q))return true}return false};
+    if(jb(1)){let k=1;while(k>0&&jb(k))k-=0.125;k=Math.max(0,k);b.sx*=k;b.sy*=k}}
   dog.x=clamp(bx+b.sx,8,WORLD_W-8);dog.y=clamp(by+b.sy,16,WORLD_H-4);dog.z=(b.z0||0)*(1-p)+Math.sin(p*Math.PI)*(b.h||22);
   b.trail-=dt;if(b.trail<=0&&p<0.9){b.trail=0.035;addPart({x:dog.x+mr(-3,3),y:dog.y,z:dog.z+mr(4,12),vx:0,vy:0,vz:0,g:0,life:0.35,max:0.35,col:Math.random()<0.5?'#fff6c0':'#c8f0ff'})}
   if(p>=1&&M.faceDrop&&!bjOk(dog.x,dog.y)){let near=false;for(let r=2;r<=BJ_ASSIST&&!near;r+=1.5)for(let a=0;a<TAU;a+=0.4)if(bjOk(dog.x+Math.cos(a)*r,dog.y+Math.sin(a)*r)){near=true;break}
@@ -4400,7 +4408,8 @@ class MoonCrow{
 
 /* ---- abandoned farmsteads: big, weathered, each one different. Boarded windows, holes in the roofs, ivy, nobody home ---- */
 function makeFarmhouse(v){
-  const SZ=[[108,100],[116,106],[100,90],[108,112]][v],W=SZ[0],H=SZ[1],c=mk(W,H),g=c.getContext('2d');
+  /* body size, plus room for what's built on beside it (margins left, right and above) */
+  const SZ=[[108,100],[116,106],[100,90],[108,112]][v],MG=[[0,34,0],[30,0,12],[0,32,0],[26,0,0]][v],W=SZ[0]+MG[0]+MG[1],H=SZ[1]+MG[2],c=mk(W,H),g=c.getContext('2d');g.translate(MG[0],MG[2]);
   let sd=1234+v*977;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
   const P=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
   const sh=(col,k)=>{const n=parseInt(col.slice(1),16);const f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return`rgb(${f(n>>16)},${f((n>>8)&255)},${f(n&255)})`};
@@ -4482,6 +4491,33 @@ function makeFarmhouse(v){
     for(const[x,y,k]of[[16,40,'board'],[46,40,'broken'],[16,64,'dark'],[46,64,'board']])win(x-lean(y),y,10,12,k);
     P(30-lean(90),86,12,20,'#0a080c');P(28-lean(90),84,16,2,'#3a3030');
     ivy(10,30,70,106,0.5);ivy(54,70,84,106,0.4)}
+  /* what's been added on beside each house over the years */
+  if(v===0){/* a lean-to with a rusting tin roof, a woodpile out front, and steps up to the porch */
+    for(let x=100;x<134;x++){const ry=56+Math.round((x-100)*0.3);for(let y=ry+4;y<98;y++)P(x,y,1,1,sh('#7a6a58',(0.7+hash(Math.floor(x/4),3)*0.3)*(x%4===3?0.6:1)*(1-0.3*Math.max(0,(y-80)/18))));
+      for(let y=ry;y<ry+4;y++)P(x,y,1,1,(x>>1)%2?'#7a5a4a':'#5a3e34');if(vnoise(x,ry,4)>0.68)P(x,ry+1,1,2,'#9a5a30')}
+    P(112,76,10,22,'#0c0a10');P(111,75,12,1,'#3a2a20');
+    for(let r=0;r<3;r++)for(let k=0;k<5-r;k++){const lx=104+k*6+r*3,ly=94-r*5;ell(g,lx,ly,3,3,'#3a2a1c');ell(g,lx,ly,2,2,'#9a7a50');P(lx,ly,1,1,'#5a4028')}
+    P(48,94,16,2,'#6a5040');P(46,96,20,2,'#5a4030');P(46,98,20,1,'#2a1c14')}
+  else if(v===1){/* a weathervane on the peak, a rope from the hayloft beam, a lean-to on the side with a broken cart wheel */
+    P(57,-11,2,19,'#3a3a40');P(52,-6,12,1,'#3a3a40');P(63,-7,2,3,'#3a3a40');
+    for(const[x,y,w2]of[[54,-12,3],[53,-11,6],[52,-10,8],[54,-9,6],[55,-8,2]])P(x,y,w2,1,'#2a2a30');P(59,-12,2,2,'#2a2a30');
+    P(58,26,1,22,'#8a7a5a');P(57,48,3,2,'#5a5a60');
+    for(let x=-29;x<6;x++){const ry=54+Math.round((6-x)*0.34);for(let y=ry+4;y<104;y++)P(x,y,1,1,sh('#8a3a2e',(0.62+hash(Math.floor((x+40)/5),7)*0.3)*((x+40)%5===4?0.6:1)));for(let y=ry;y<ry+4;y++)P(x,y,1,1,sh('#5a4a42',0.7+hash(Math.floor((x+40)/3),y)*0.35))}
+    P(-22,74,20,30,'#0c0a10');for(let i=0;i<10;i++)P(-21+Math.floor(rn()*18),96+Math.floor(rn()*8),3,1,['#b8923e','#8a6a2a'][i%2]);
+    for(let a=0;a<TAU;a+=0.12)P(-14+Math.round(Math.cos(a)*8),94+Math.round(Math.sin(a)*8),2,1,'#5a4630');for(let k=0;k<4;k++){const a=k*Math.PI/4+0.3;for(let r=-7;r<=7;r++)P(-14+Math.round(Math.cos(a)*r),94+Math.round(Math.sin(a)*r),1,1,'#4a3824')}
+    ivy(-29,-14,80,104,0.45)}
+  else if(v===2){/* a stone well with a little roof, its bucket still hanging */
+    const wx=116;for(let y=60;y<86;y++)for(let x=wx-12;x<wx+12;x++){const t=(y-60)/26;if(Math.abs(x-wx)>11-Math.max(0,t-0.8)*20)continue;const row=Math.floor((y-60)/4),e=(y-60)%4===3||(x+(row%2)*3)%6===5;P(x,y,1,1,e?'#2e2a2a':sh('#8a8478',0.6+hash(Math.floor((x+(row%2)*3)/6),row)*0.4))}
+    ell(g,wx,60,12,4,'#5a5450');ell(g,wx,60,9,3,'#0a0a14');P(wx-4,60,3,1,'#2a3a5a');
+    for(const px of[wx-11,wx+9])P(px,36,2,26,'#5a4030');for(let y=28;y<38;y++){const hw=Math.round((y-28)*1.4);P(wx-hw,y,hw*2,1,sh('#5a5a3a',0.7+((y-28)%3===2?-0.2:0.1)))}
+    P(wx-10,40,20,1,'#4a3428');P(wx+10,39,3,3,'#3a3a40');P(wx,41,1,10,'#8a7a5a');P(wx-2,51,5,5,'#5a4630');P(wx-2,51,5,1,'#3a3a40');ivy(wx-12,wx-4,70,86,0.4)}
+  else{/* an outhouse, leaning the other way, and a ladder up the silo */
+    const ln=y=>Math.round((108-y)*-0.08);
+    for(let y=70;y<108;y++)for(let x=-24;x<-6;x++)P(x+ln(y),y,1,1,sh('#7a6a58',(0.72+hash((x+30)>>2,9)*0.3)*((x+30)%4===3?0.6:1)));
+    for(let y=64;y<72;y++)P(-26+ln(y),y,22,1,sh('#4a4a5a',(y%3===2)?0.55:0.85));
+    P(-19+ln(80),78,8,30,'#5a4a3a');P(-16+ln(80),82,3,2,'#0c0a10');P(-15+ln(80),81,1,1,'#0c0a10');P(-12+ln(90),92,1,2,'#2a2a30');
+    for(let y=26;y<108;y++){P(92,y,1,1,'#4a4a50');P(98,y,1,1,'#4a4a50');if(y%5===0)P(92,y,7,1,'#5a5a60')}}
+  g.setTransform(1,0,0,1,0,0);
   /* outline */
   const im=g.getImageData(0,0,W,H),D=im.data,src=new Uint8Array(W*H);for(let i=0;i<W*H;i++)src[i]=D[i*4+3]>0?1:0;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(src[i])continue;if((x>0&&src[i-1])||(x<W-1&&src[i+1])||(y>0&&src[i-W])||(y<H-1&&src[i+W])){D[i*4]=14;D[i*4+1]=10;D[i*4+2]=16;D[i*4+3]=255}}
@@ -4505,33 +4541,41 @@ const MMP=[[[MM_W+14,MM_PY],[1010,942],[900,930],[800,876],[720,854],[612,902],[
   /* a farm track through the farmstead, joining the walkways */
   [[540,590],[548,500],[600,462],[720,470]],[[548,500],[470,470],[376,480]]];
 MM.paths=MMP;
-/* the farmstead: lofts, rooftops and a lookout tower that Porridge can jump up onto and between.
-   Each is a raised deck (x0..x1, yt..yb) standing h pixels above the ground, with its wall facing south */
+/* the farmstead: lofts, rooftops and a lookout tower that Porridge can jump up onto and between, set at odd angles to each other.
+   Each is a raised deck (x0..x1, yt..yb) standing h pixels above the ground, with its front wall facing south and what is left
+   of its back wall (up to bw tall) behind it. The only way up or down is over the front wall. */
 const MM_ST=[
-  {x0:396,x1:448,yt:372,yb:398,h:24,k:'granary'},
-  {x0:466,x1:556,yt:336,yb:384,h:34,k:'barn'},
-  {x0:574,x1:626,yt:378,yb:402,h:18,k:'shed'},
-  {x0:642,x1:678,yt:326,yb:350,h:46,k:'tower'},
-  {x0:858,x1:930,yt:206,yb:232,h:30,k:'house'}];
+  {x0:392,x1:444,yt:402,yb:426,h:24,bw:14,k:'granary'},
+  {x0:466,x1:556,yt:336,yb:384,h:34,bw:20,k:'barn'},
+  {x0:590,x1:642,yt:410,yb:434,h:18,bw:10,k:'shed'},
+  {x0:572,x1:608,yt:300,yb:326,h:46,bw:0,k:'tower'},
+  {x0:858,x1:930,yt:206,yb:232,h:30,bw:16,k:'house'}];
+/* the ragged top of a back wall, per column */
+const mmWallTop=(s,x)=>{if(!s.bw)return s.yt-3;const n=vnoise(x*0.7,s.yt,5),brk=vnoise(x*0.31+s.x0,s.yt*0.5,9)<0.25;
+  return Math.min(s.yt-3,s.yt-Math.round(s.bw*(brk?0.35:0.7+0.3*n)))};
 function mmIsle(x,y){for(const[cx,cy,rx,ry]of MMI){const a=((x-cx)/rx)**2+((y-cy)/ry)**2;if(a>1.5)continue;const n=(vnoise(x,y,22)-0.5)*0.5+(vnoise(x+70,y,7)-0.5)*0.12;if(a<1+n)return true}return false}
 /* the crystal floors: broad walkways along the paths, plus a crystal plaza between the first islands */
 function mmCrys(x,y){if(pathDist(x,y,MMP)<17+(vnoise(x,y,12)-0.5)*6)return true;return((x-575)/62)**2+((y-970)/44)**2<1}
-/* 0 sky, 1 grass, 2 crystal, 3 raised deck, 4 a building's wall (slide down it), 5 a deck's railing (a wall) */
+/* 0 sky, 1 grass, 2 crystal, 3 raised deck, 4 a building's front wall (slide down it), 5 the low side walls or railing round a deck, 6 a back wall */
 const MMG=new Uint8Array(MM_W*MM_H),MMS=new Uint8Array(MM_W*MM_H);
 for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++)MMG[y*MM_W+x]=mmIsle(x,y)?1:mmCrys(x,y)?2:0;
-MM_ST.forEach((s,i)=>{for(let y=s.yt-3;y<s.yb+s.h;y++)for(let x=s.x0-3;x<s.x1+3;x++){const j=y*MM_W+x,inX=x>=s.x0&&x<s.x1;
-  MMG[j]=y>=s.yb?(inX?4:MMG[j]):(inX&&y>=s.yt?3:5);if(y<s.yb||inX)MMS[j]=i+1}});
+MM_ST.forEach((s,i)=>{for(let x=s.x0-3;x<s.x1+3;x++){const top=mmWallTop(s,x);for(let y=top;y<s.yb+s.h;y++){const j=y*MM_W+x,inX=x>=s.x0&&x<s.x1;
+  MMG[j]=y<s.yt?(s.bw?6:5):y>=s.yb?4:inX?3:5;MMS[j]=i+1}}});
 const mmG=(x,y)=>{x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||y>=MM_H)return 0;if(x>=MM_W)return Math.abs(y-MM_PY)<30?1:0;return MMG[y*MM_W+x]};
 const mmW=(x,y)=>{const v=mmG(x,y);return v===1||v===2||v===3};
 MM.solid=(x,y)=>!mmW(x,y)||!mmW(x-4,y)||!mmW(x+4,y)||!mmW(x,y-3);
 MM.face=(x,y)=>mmG(x,y)===4;
+/* what a leap can't pass through: a farmhouse, a back wall, or the side of a raised deck (except hopping from one deck to another) */
+const mmTall=(x,y)=>MM_HOUSES.some(h=>Math.abs(x-h.x)<(h.W>>1)-6&&y>h.y-26&&y<h.y+3);
+MM.jumpBlock=(x0,y0,x1,y1,x,y)=>{if(mmTall(x,y))return true;const v=mmG(x,y);if(v===6)return true;
+  if(v===5){if(mmG(x0,y0)!==3||mmG(x1,y1)!==3)return true;const a=MMS[Math.floor(y0)*MM_W+Math.floor(x0)],b=MMS[Math.floor(y1)*MM_W+Math.floor(x1)];return a===b}return false};
 MM.faceDrop=(x,y)=>{if(!MM.face(x,y))return null;for(let yy=Math.ceil(y);yy<MM_H-6;yy++)if(mmW(x,yy)&&mmW(x-4,yy)&&mmW(x+4,yy)&&mmW(x,yy-3)&&mmG(x,yy)!==3)return yy+4;return null};
 MM.level=()=>0;MM.spawn=[MM_W-24,MM_PY];
 MM.surface=(x,y)=>{const v=mmG(x,y);return v===2?'stone':v===3?'wood':pathDist(x,y,MMP)<8?'dirt':'grass'};
 MM.exits=[{test:d=>d.x>=MM_W-8&&Math.abs(d.y-MM_PY)<26,to:'ridge',at:[RG_WEND+14,rgPY(RG_WEND+14)],face:'right',push:null}];
 /* farmhouses, trees, bushes, hay */
 const MM_HOUSES=[],MM_CROW=[400,980];
-const mmNearST=(x,y,m)=>MM_ST.some(s=>x>s.x0-m&&x<s.x1+m&&y>s.yt-m*2&&y<s.yb+s.h+m);
+const mmNearST=(x,y,m)=>MM_ST.some(s=>x>s.x0-m&&x<s.x1+m&&y>s.yt-s.bw-m*2&&y<s.yb+s.h+m);
 {const okP=(x,y,m)=>mmG(x,y)===1&&mmG(x-m,y)===1&&mmG(x+m,y)===1&&mmG(x,y-m*0.6)===1&&mmG(x,y+4)===1&&pathDist(x,y,MMP)>20&&!mmNearST(x,y,m+10);
  [[762,816,1],[700,1146,2],[452,904,0],[150,862,3]].forEach(([x,y,v])=>{const art=makeFarmhouse(v),h={x,y,...art};rocks.push(h);MM_HOUSES.push(h);
    const hw=(h.W>>1)-10;for(let dx=-hw;dx<=hw;dx+=8)for(const dy of[-4,-14])colliders.push({x:x+dx,y:y+dy,r:6})});
@@ -4542,43 +4586,96 @@ const mmNearST=(x,y,m)=>MM_ST.some(s=>x>s.x0-m&&x<s.x1+m&&y>s.yt-m*2&&y<s.yb+s.h
  const hay=()=>{const c=mk(16,14),g=c.getContext('2d');ell(g,8,8,7,5,'#2a1e0e');ell(g,8,7,6,5,'#7e7258');ell(g,7,6,4,3,'#9a8c6a');g.fillStyle='#5a5040';g.fillRect(3,7,10,1);g.fillRect(4,9,8,1);return{img:c,W:16,H:14,by:12}};
  for(const h of MM_HOUSES)for(let k=0;k<2;k++){const x=h.x+(k?1:-1)*((h.W>>1)+8)+ri(-4,4),y=h.y+ri(-6,6);if(mmG(x,y)!==1||hitsCollider(x,y,8))continue;rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}
  for(const[x,y]of[[478,350],[492,348],[544,352]]){rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}
- for(const[x,y]of[[404,446],[620,436],[700,412]]){if(mmG(x,y)===1&&!hitsCollider(x,y,8)){rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}}
+ for(const[x,y]of[[458,446],[664,444],[700,412],[372,420]]){if(mmG(x,y)===1&&!hitsCollider(x,y,8)){rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}}
  /* treats left up high: a few on the barn loft and the shed roof, more on the lookout and the farmhouse balcony */
- for(const[x,y]of[[512,364],[528,368],[600,392],[422,386],[656,338],[664,342],[872,220],[916,220]])critters.push(new Loot(x,y,1));
- critters.push(new Kibble(660,334))}
+ for(const[x,y]of[[512,364],[528,368],[612,424],[418,416],[582,318],[600,320],[872,222],[916,222]])critters.push(new Loot(x,y,1));
+ critters.push(new Kibble(590,312));
+ /* crates on the shed roof, a barrel on the farmhouse balcony */
+ const crate=()=>{const c=mk(12,13),g=c.getContext('2d');g.fillStyle='#1a1210';g.fillRect(0,1,12,12);g.fillStyle='#8a6a44';g.fillRect(1,2,10,10);g.fillStyle='#a8845a';g.fillRect(1,2,10,3);
+   g.fillStyle='#5a4228';g.fillRect(1,5,10,1);g.fillRect(1,8,10,1);g.fillRect(5,5,1,7);g.fillStyle='#3a2a1c';for(let i=0;i<7;i++)g.fillRect(2+i,11-i,1,1);return{img:c,W:12,H:13,by:12}};
+ const barrel=()=>{const c=mk(12,14),g=c.getContext('2d');ell(g,6,8,6,6,'#1a1210');ell(g,6,8,5,5,'#6a4a30');g.fillStyle='#3a3238';g.fillRect(1,5,10,1);g.fillRect(1,10,10,1);ell(g,6,4,5,3,'#1a1210');ell(g,6,4,4,2,'#2a2a3a');return{img:c,W:12,H:14,by:12}};
+ for(const[x,y,f]of[[630,422,crate],[621,426,crate],[924,218,barrel]]){rocks.push({x,y,...f()});colliders.push({x,y:y-2,r:5})}}
 /* plank colours for the farmstead buildings */
 const MM_WOOD={barn:'#8a3a2e',granary:'#8a8070',shed:'#7a6248',tower:'#6a5a46',house:'#a8a294'};
+/* paints one farm building: its back wall, the low side walls, the deck, and the front wall below */
+function mmPaintST(g,s,si){
+  let sd=777+si*131;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  const P=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+  const sh=(col,k)=>{const n=parseInt(col.slice(1),16);const f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return`rgb(${f(n>>16)},${f((n>>8)&255)},${f(n&255)})`};
+  const W=MM_WOOD[s.k],X0=s.x0-3,X1=s.x1+3,w=X1-X0,yb=s.yb,h=s.h,cx=(X0+X1)>>1;
+  const vert=s.k==='barn'||s.k==='shed'||s.k==='tower';
+  /* a run of wall: vertical planks or clapboard, each board its own shade */
+  const wall=(x0,y0,ww,hh,base,dark)=>{if(hh<=0)return;if(vert){for(let x=x0;x<x0+ww;x+=5){const k=(0.74+rn()*0.3)*dark;P(x,y0,Math.min(4,x0+ww-x),hh,sh(base,k));P(x+4,y0,1,hh,sh(base,0.45*dark));
+        if(rn()<0.15)P(x,y0+Math.floor(rn()*hh),4,1,sh(base,0.55*dark))}}
+    else for(let y=y0;y<y0+hh;y+=4){const r=Math.min(3,y0+hh-y);P(x0,y,ww,r,sh(base,(0.78+rn()*0.22)*dark));if(r===3)P(x0,y+3,ww,Math.min(1,y0+hh-y-3),sh(base,0.5*dark));if(rn()<0.4){const bx=x0+Math.floor(rn()*(ww-8));P(bx,y,4+Math.floor(rn()*8),r,sh(base,0.58*dark))}}};
+  /* the back wall, broken off at the top, seen from inside: in shade */
+  if(s.bw){for(let x=X0;x<X1;x++){const t=mmWallTop(s,x);P(x,t-1,1,1,'#120e12')}
+    for(let x=X0;x<X1;x++){const t=mmWallTop(s,x);g.save();g.beginPath();g.rect(x,t,1,s.yt-t);g.clip();wall(X0,s.yt-s.bw-2,w,s.bw+2,W,0.62);g.restore()}
+    for(let x=X0;x<X1;x++){const t=mmWallTop(s,x);P(x,t,1,2,sh(W,1.05));if(hash(x,s.yt)<0.2)P(x,t,1,1,'#3e6a30')}
+    /* a window or two in the back wall, dark, with the night behind */
+    const nw=w>70?2:1;for(let k=0;k<nw;k++){const wx=Math.round(X0+w*(k+1)/(nw+1))-4,wt=s.yt-s.bw+5;let ok=true;for(let q=-1;q<10;q++)if(mmWallTop(s,wx+q)>wt-2)ok=false;if(!ok)continue;
+      P(wx-1,wt-1,10,9,'#2a1c14');P(wx,wt,8,7,'#0c0c1c');P(wx+3,wt,1,7,'#2a1c14');P(wx,wt+3,8,1,'#2a1c14')}
+    P(X0,s.yt-1,w,1,'#140e10')}
+  else{/* the tower's railing on its north side */
+    for(let x=X0;x<X1;x++){P(x,s.yt-3,1,1,'#120e12');P(x,s.yt-2,1,1,(x-X0)%6===0?'#9a8060':'#7a6248');P(x,s.yt-1,1,1,'#3a2a20')}}
+  /* the low side walls (or railing) down each side of the deck */
+  for(const sx of[X0,s.x1])for(let y=s.yt;y<yb;y++){const brk=vnoise(sx*0.4,y*0.5,6)<0.3;P(sx,y,1,1,'#120e12');P(sx+1,y,1,1,brk?sh(W,0.5):sh(W,1.1));P(sx+2,y,1,1,brk?'#1a1416':sh(W,0.75));
+    if(!s.bw&&(y-s.yt)%6===0)P(sx,y,3,1,'#9a8060')}
+  /* the deck: weathered boards running front to back, a gap here and there, moss creeping in, the back wall's shadow */
+  for(let y=s.yt;y<yb;y++)for(let x=s.x0;x<s.x1;x++){const u=x-s.x0,col=Math.floor(u/5),off=hash(col,s.yt)*30,seg=Math.floor((y-s.yt+off)/26),bu=u%5,end=Math.floor(y-s.yt+off)%26===0;
+    let k=0.72+hash(col,seg+s.x0)*0.34;if(bu===4||end)k=0.36;else if(bu===0)k*=1.1;if(hash(col,seg*3+s.yt)<0.05&&bu<4)k=0.12;
+    if(y<s.yt+4&&s.bw)k*=0.55+0.1*(y-s.yt);let c=sh('#8e7656',k);if(vnoise(x,y,8)>0.74&&bu<4&&k>0.3)c=sh('#5a7a40',k*0.9);
+    if(s.k==='barn'&&hash(x,y)<0.05)c='#b8923e';P(x,y,1,1,c)}
+  /* the edge of the deck: a worn lip, nails */
+  P(X0,yb-1,w,1,'#c8b490');P(X0,yb,w,1,'#1a1214');for(let x=X0+3;x<X1-3;x+=9)P(x,yb-1,1,1,'#6a6060');
+  /* the front wall */
+  const fy=yb+1,fh=h-1;
+  if(s.k==='tower'){/* stilts, cross-braces and a ladder, with the grass showing through */
+    P(X0,fy,w,3,sh(W,0.7));P(X0,fy+3,w,1,'#1a1214');
+    for(const[ya,yb2]of[[5,24],[24,fh-2]]){const n=Math.max(2,yb2-ya);for(let t=0;t<=n;t++){const yy=fy+ya+t;P(X0+4+(w-10)*t/n,yy,2,1,sh(W,0.85));P(X1-6-(w-10)*t/n,yy,2,1,sh(W,0.7))}P(X0+3,fy+ya,w-6,2,sh(W,0.8))}
+    for(const l of[X0+1,X1-4]){P(l,fy,3,fh,sh(W,0.95));P(l,fy,1,fh,sh(W,1.2));P(l+2,fy,1,fh,sh(W,0.6))}
+    const lx=cx-4;for(let y=fy+4;y<fy+fh;y++){P(lx,y,1,1,sh(W,1.1));P(lx+7,y,1,1,sh(W,0.9));if((y-fy)%5===0)P(lx,y,8,1,sh(W,1.0))}
+    P(X0+1,fy+fh-1,3,1,'#2a2020');P(X1-4,fy+fh-1,3,1,'#2a2020');return}
+  /* a heavy beam under the deck, corner posts, the wall between */
+  wall(X0,fy+3,w,fh-3,W,1);P(X0,fy,w,3,'#4a3428');P(X0,fy+2,w,1,'#2a1c16');for(let x=X0+4;x<X1-4;x+=12)P(x,fy,2,3,'#6a4a34');
+  for(const px of[X0,X1-3]){P(px,fy,3,fh,sh(W,0.55));P(px,fy,1,fh,sh(W,0.8))}
+  /* the wall darkens toward the ground */
+  for(let y=fy;y<fy+fh;y++){const k=(y-fy)/fh;if(k>0.6){g.fillStyle=`rgba(10,8,12,${(k-0.6)*0.6})`;g.fillRect(X0,y,w,1)}}
+  const door=(x,y0,dw,open)=>{const dh=fy+fh-y0;P(x-1,y0-1,dw+2,dh+1,'#2a1c14');P(x,y0,dw,dh,'#0a080c');if(open){for(let y=0;y<dh;y++)P(x+dw+1+Math.round(y*0.12),y0+y,3,1,sh(W,0.7))}};
+  const win=(x,y,ww,hh,kind)=>{P(x-1,y-1,ww+2,hh+2,'#2a1c14');P(x,y,ww,hh,'#0c0a14');
+    if(kind==='board')for(let k=0;k<2;k++){const by=y+1+k*Math.floor(hh/2);for(let i=0;i<ww+4;i++)P(x-2+i,by+Math.round((i-(ww+4)/2)*(k?0.15:-0.12)),1,2,i%5===0?'#5a4630':'#8a7050')}
+    else if(kind==='shut'){P(x-4,y,3,hh,sh(W,0.8));for(let i=0;i<hh;i++)P(x+ww+1+Math.round(i*0.3),y+i,3,1,sh(W,0.7))}
+    else{P(x+Math.floor(ww/2),y,1,hh,'#2a1c14');P(x+1,y+1,2,1,'#6a7890');P(x+ww-2,y+hh-2,1,1,'#4a5468')}
+    P(x-2,y+hh+1,ww+4,1,'#4a3424')};
+  if(s.k==='barn'){/* big doors, one hanging open, white trim and an X brace; small windows either side */
+    const dw=12,dx=cx-dw;door(dx,fy+5,dw*2,false);
+    for(let y=fy+5;y<fy+fh;y++){const t=(y-fy-5)/(fh-5);P(dx+dw+1,y,dw-1,1,sh(W,0.85+((y>>2)%2)*0.08));P(dx+dw+1+Math.round(t*(dw-3)),y,2,1,'#d8d0c0');P(dx+dw*2-2-Math.round(t*(dw-3)),y,2,1,'#d8d0c0')}
+    P(dx+dw,fy+5,1,fh-5,'#d8d0c0');P(dx+dw*2-1,fy+5,1,fh-5,'#d8d0c0');P(dx-1,fy+4,dw*2+2,1,'#d8d0c0');
+    for(let y=0;y<fh-6;y++)P(dx-3-Math.round(y*0.2),fy+6+y,2,1,sh(W,0.75));
+    for(let i=0;i<8;i++)P(dx+1+Math.floor(rn()*(dw-2)),fy+fh-2-Math.floor(rn()*3),2,1,['#b8923e','#8a6a2a'][i%2]);
+    win(X0+8,fy+8,7,8,'board');win(X1-15,fy+8,7,8,'dark');P(X0+3,fy+3,w-6,1,'#d8d0c0')}
+  else if(s.k==='granary'){/* clapboard on a stone footing, a hatch and a vent */
+    for(let y=fy+fh-6;y<fy+fh;y++)for(let x=X0+3;x<X1-3;x++){const row=Math.floor((y-fy)/3),e=(y-fy)%3===2||(x+(row%2)*3)%6===5;P(x,y,1,1,e?'#2e2a2a':sh('#8a8478',0.65+hash(Math.floor((x+(row%2)*3)/6),row)*0.35))}
+    door(cx-4,fy+6,8,true);for(let i=0;i<4;i++)P(X1-14,fy+5+i*2,8,1,'#1a1214');P(X1-15,fy+4,10,1,'#4a3424');
+    win(X0+7,fy+6,6,6,'broken')}
+  else if(s.k==='shed'){/* open-fronted: dark inside, three posts, an old cart wheel and a sagging awning */
+    P(X0+3,fy+3,w-6,fh-3,'#0e0c10');for(const px of[X0+3,cx-1,X1-6])P(px,fy+3,3,fh-3,sh(W,0.8));
+    const wx=X0+13,wy=fy+fh-6;for(let a=0;a<TAU;a+=0.15)P(wx+Math.round(Math.cos(a)*5),wy+Math.round(Math.sin(a)*5),1,1,'#5a4630');for(let k=0;k<4;k++){const a=k*Math.PI/4;for(let r=-4;r<=4;r++)P(wx+Math.round(Math.cos(a)*r),wy+Math.round(Math.sin(a)*r),1,1,'#4a3824')}
+    for(let i=0;i<6;i++)P(cx+3+Math.floor(rn()*14),fy+fh-2,2,1,'#b8923e');
+    for(let x=X0;x<X1;x++){const sag=Math.round(Math.sin((x-X0)/w*Math.PI)*2);P(x,fy+3+sag,1,2,x%3?'#7a5a3a':'#5a4028')}}
+  else if(s.k==='house'){/* clapboard, a door up two steps, windows with shutters, a drainpipe */
+    door(cx-5,fy+9,10,true);P(cx-8,fy+fh-2,16,2,'#6a6058');P(cx-7,fy+fh-4,14,2,'#7a7068');
+    win(X0+9,fy+7,9,9,'shut');win(X1-18,fy+7,9,9,'board');
+    for(let y=fy+2;y<fy+fh;y++)P(X1-5,y,2,1,y%7===0?'#3a3a40':'#5a5a62');P(X1-7,fy+fh-2,4,2,'#3a3a40')}
+  /* weeds and ivy at the foot of the wall, the wall meeting the ground */
+  for(let x=X0;x<X1;x++){const ih=Math.floor(vnoise(x*1.3,si*17,7)*fh*0.5);for(let y=fy+fh-ih;y<fy+fh;y++)if(hash(x,y+si)<0.4)P(x,y,1,1,['#1e3a1c','#2c5226','#3e6a30'][Math.floor(hash(y,x)*3)])}
+  P(X0,fy+fh-1,w,1,'#181416')}
 (function genMeadows(){const gc=MM.ground.getContext('2d'),img=gc.createImageData(MM_W,MM_H),D=img.data;
   const GR=[[34,66,34],[41,80,39],[50,94,45],[62,108,52],[78,126,60],[96,142,66]],DIRT=[[92,70,46],[106,82,54],[124,97,64],[142,113,76]],CRY=[[150,206,240],[156,226,214],[186,190,246]];
   const hex=(h,k)=>{const n=parseInt(h.slice(1),16);return[((n>>16)&255)*k,((n>>8)&255)*k,(n&255)*k].map(v=>Math.max(0,Math.min(255,Math.round(v))))};
   const grass=(x,y)=>{const n=vnoise(x,y,26)*0.6+vnoise(x+300,y+90,7)*0.4;return GR[clamp(Math.floor(n*3.4+0.6+(hash(x,y)-0.5)*0.9),0,5)]};
   for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++){const i=(y*MM_W+x)*4,g=MMG[y*MM_W+x];let c,a=255;
-    if(g>=3){const s=MM_ST[MMS[y*MM_W+x]-1],W=MM_WOOD[s.k];
-      if(g===3){/* the deck: weathered boards, a gap here and there, moss creeping in */
-        const u=x-s.x0,col=Math.floor(u/5),seg=Math.floor((y-s.yt+hash(col,s.yt)*30)/26),dy=u%5,end=Math.floor(y-s.yt+hash(col,s.yt)*30)%26===0;
-        c=hex('#8e7656',0.72+hash(col,seg+s.x0)*0.34);if(dy===4||end)c=[48,36,28];else if(dy===0)c=c.map(v=>Math.min(255,v+14));
-        if(hash(col,seg*3+s.yt)<0.05&&dy<4)c=[18,14,16];
-        if(vnoise(x,y,8)>0.72&&dy<4)c=c.map((v,k)=>Math.round(v*0.7+[60,96,50][k]*0.3));
-        if(y>=s.yb-1)c=[184,168,136]}
-      else if(g===5){/* railing round the deck, broken in places */
-        const top=y<s.yt,post=top?(x-s.x0)%8===0:(y-s.yt)%8===0,brk=vnoise(x*0.6,y*0.6+s.x0,7)<0.28;
-        c=brk?[40,32,26]:post?[118,98,72]:[78,62,46];if((top&&y===s.yt-3)||(!top&&(x===s.x0-3||x===s.x1+2)))c=brk?[40,32,26]:[150,128,96]}
-      else{/* the building's front wall */
-        const dy=y-s.yb,u=x-s.x0,w=s.x1-s.x0,cx=u-w/2;
-        if(s.k==='tower'){/* stilts and cross-braces, with the grass showing through */
-          c=grass(x,y).map(v=>v*0.6);const legs=[2,12,w-14,w-4];for(const l of legs)if(u>=l&&u<l+3)c=hex(W,u===l?1.15:0.85);
-          for(const[ya,yb2]of[[4,22],[24,42]])for(const[la,lb]of[[2,12],[w-14,w-4],[12,w-14]]){const t=(dy-ya)/(yb2-ya);if(t<0||t>1)continue;const xa=la+1+(lb-la)*t,xb=lb+1-(lb-la)*t;if(Math.abs(u-xa)<1||Math.abs(u-xb)<1)c=hex(W,0.95)}
-          if(dy<3)c=hex(W,0.7)}
-        else{const vert=s.k==='barn'||s.k==='shed';
-          if(vert){const pl=Math.floor(u/5);c=hex(W,0.75+hash(pl,s.x0)*0.3);if(u%5===4)c=hex(W,0.5)}else{c=hex(W,dy%4===3?0.55:0.78+hash(Math.floor(u/20),Math.floor(dy/4)+s.yt)*0.25)}
-          c=c.map(v=>Math.round(v*(1-0.25*dy/s.h)));
-          if(s.k==='barn'){if(Math.abs(cx)<13&&dy>=7){c=[12,10,14];if(Math.abs(Math.abs(cx)-(dy-7)*13/(s.h-7))<1)c=[216,208,192]}if(u<2||u>=w-2||Math.abs(Math.abs(cx)-13)<1&&dy>=6)c=[216,208,192]}
-          if(s.k==='granary'&&Math.abs(cx)<4&&dy>=8)c=[12,10,14];
-          if(s.k==='shed'&&dy>=3&&u>3&&u<w-4&&Math.abs(cx)>2){c=[14,12,16];if(hash(u,3)<0.12)c=[60,48,36]}
-          if(s.k==='house'){if(Math.abs(cx)<5&&dy>=12)c=[12,10,14];for(const wx of[10,w-20])if(u>=wx&&u<wx+10&&dy>=6&&dy<16){c=[12,10,18];if((dy===9||dy===12)&&u>wx-1)c=[138,112,80]}}
-          if(dy<2)c=[30,24,20]}
-        if(dy>=s.h-1)c=[24,20,20]}
-      D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=255;continue}
+    if(g>=3){D[i]=20;D[i+1]=16;D[i+2]=18;D[i+3]=255;continue}   /* the farm buildings are painted afterwards (mmPaintST) */
     if(g===1){c=grass(x,y);
       const pd=pathDist(x,y,MMP)+(vnoise(x,y,9)-0.5)*7;if(pd<8.5)c=DIRT[clamp(Math.floor(vnoise(x+50,y,5)*2.2+(hash(x+7,y)-0.5)*1.3+(pd<5?0.8:0)),0,3)];else if(pd<10.5&&hash(x,y+3)<0.5)c=[80,86,46];
       /* the island's edge: a bright lip on top, a short earthen face hanging below */
@@ -4603,16 +4700,25 @@ const MM_WOOD={barn:'#8a3a2e',granary:'#8a8070',shed:'#7a6248',tower:'#6a5a46',h
   for(const h of MM_HOUSES){const hw=(h.W>>1)+12;for(let x=h.x-hw;x<=h.x+hw;x+=2){const y=h.y+16;if(!open(x,y)||Math.abs(x-h.x)<14)continue;const gap=vnoise(x,h.y,10)<0.4;if(!gap){P(x,y-4,'#6a5640');if(hash(x,h.y)<0.7)P(x,y-2,'#6a5640')}if(x%8===0&&hash(x,y)<0.8){gc.fillStyle='#4a3a28';const l=hash(x,y+1)<0.3?1:0;gc.fillRect(x,y-6,1,4);gc.fillRect(x+l,y-2,1,3)}}}
   const sh=gc.getImageData(0,0,MM_W,MM_H),S=sh.data;const shade=(cx,cy,rx,ry,f)=>{for(let y=Math.floor(cy-ry);y<=cy+ry;y++){if(y<0||y>=MM_H)continue;for(let x=Math.floor(cx-rx);x<=cx+rx;x++){if(x<0||x>=MM_W)continue;const a=(x-cx)/rx,b=(y-cy)/ry;if(a*a+b*b>=1)continue;const i=(y*MM_W+x)*4;if(S[i+3]<255)continue;S[i]*=f;S[i+1]*=f;S[i+2]*=f*1.05}}};
   for(const t of trees)shade(t.x+7,t.y-5,t.r+4,t.r*0.78,0.62);for(const b of bushes)shade(b.x+2,b.y-1,b.r+2,b.r*0.45,0.66);for(const h of MM_HOUSES)shade(h.x+4,h.y-2,(h.W>>1)+4,8,0.6);
-  gc.putImageData(sh,0,0)})();
+  gc.putImageData(sh,0,0);
+  MM_ST.forEach((st,i)=>mmPaintST(gc,st,i))})();
 /* the sky below and around the islands */
+const MM_AUR=[{y:40,c:'rgb(110,255,190)',a:0.9,v:9,p:0},{y:150,c:'rgb(170,120,255)',a:0.8,v:-6,p:2.1},{y:250,c:'rgb(90,220,255)',a:0.75,v:7,p:4.2},{y:330,c:'rgb(120,255,170)',a:0.7,v:-8,p:5.5}];
 const MM_STARS=Array.from({length:260},(_,i)=>({x:hash(i,41),y:hash(i,42),b:hash(i,43),p:hash(i,44)*6}));
 MM.back=(g,T)=>{const gr=g.createLinearGradient(0,0,0,VH);gr.addColorStop(0,'#0c1030');gr.addColorStop(1,'#1c1a44');g.fillStyle=gr;g.fillRect(0,0,VW,VH);
   for(const s of MM_STARS){const x=Math.round(((s.x*1400-camX*0.4)%1400+1400)%1400),y=Math.round(((s.y*900-camY*0.4)%900+900)%900);if(x>=VW||y>=VH)continue;
     const a=0.35+0.45*s.b*(0.6+0.4*Math.sin(T*2+s.p));g.fillStyle=`rgba(235,240,255,${a})`;g.fillRect(x,y,1,1);if(s.b>0.92){g.fillStyle=`rgba(235,240,255,${a*0.4})`;g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)}}
-  /* a faint drift of aurora far below */
-  g.globalCompositeOperation='lighter';for(let k=0;k<2;k++){const y0=Math.round(VH*(0.3+k*0.35)-camY*0.15);const gl=g.createLinearGradient(0,y0-30,0,y0+30);const c=k?'170,140,255':'120,255,220';
-    gl.addColorStop(0,`rgba(${c},0)`);gl.addColorStop(0.5,`rgba(${c},${0.06+0.03*Math.sin(T*0.5+k)})`);gl.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gl;g.fillRect(0,y0-30,VW,60)}
-  g.globalCompositeOperation='source-over'};
+  /* the aurora, far below the islands: curtains of light that ripple and drift through the sky (deeper than the stars, so it moves slower) */
+  g.globalCompositeOperation='lighter';
+  for(const A of MM_AUR){g.fillStyle=A.c;const span=VH+260,base=((A.y-camY*0.22)%span+span)%span-120;
+    for(let sx=0;sx<VW;sx+=2){const u=sx+camX*0.22+T*A.v;
+      const cy=Math.round(base+Math.sin(u*0.011+T*0.25+A.p)*26+Math.sin(u*0.029+A.p*2)*9),
+        hh=Math.round(26+14*Math.sin(u*0.017+T*0.6+A.p)),lum=Math.max(0,0.55+0.45*Math.sin(u*0.045+T*1.1+A.p))*(0.75+0.25*Math.sin(u*0.13+T*2.3))*(0.6+0.4*Math.sin(u*0.41+T*0.9+A.p))*1.5;
+      if(cy-hh>VH||cy+8<0)continue;
+      /* each streak is brightest along its lower hem and fades upward */
+      for(let k=0;k<5;k++){g.globalAlpha=A.a*lum*[0.05,0.1,0.18,0.3,0.48][k];g.fillRect(sx,cy-hh+Math.round(hh*k/5),2,Math.ceil(hh/5)+1)}
+      g.globalAlpha=A.a*lum*0.7;g.fillRect(sx,cy,2,2);g.globalAlpha=A.a*lum*0.2;g.fillRect(sx,cy+2,2,4)}}
+  g.globalAlpha=1;g.globalCompositeOperation='source-over'};
 /* night falls over everything; the windows, Porridge's glow, fireflies and the crow's light show through it */
 const MM_FF=Array.from({length:120},(_,i)=>({x:hash(i,51)*MM_W,y:hash(i,52)*MM_H,s:0.5+hash(i,53),p:hash(i,54)*6}));
 MM.post=(g,T,DX,DY)=>{g.globalCompositeOperation='multiply';g.fillStyle='rgb(118,128,180)';g.fillRect(0,0,VW,VH);
@@ -4710,8 +4816,8 @@ class BoxBobcat{
     if(this.hp<this.maxHp)for(let i=0;i<this.maxHp;i++){g.fillStyle='#1a1418';g.fillRect(X-this.maxHp*2+i*4,Y-38,4,4);g.fillStyle=i<this.hp?'#e8485a':'#4a3038';g.fillRect(X-this.maxHp*2+1+i*4,Y-37,2,2)}
     if(wind&&Math.floor(this.t*20)%2){g.fillStyle='#1e1630';g.fillRect(X-1,Y-48,3,7);g.fillRect(X-1,Y-40,3,3);g.fillStyle='#ff6a5a';g.fillRect(X,Y-47,1,5);g.fillRect(X,Y-39,1,1)}}}
 /* one Moon Crow in the central meadow, one Boxing Bobcat on the south island by the cottage */
-const MM_BOB=[748,1086];
-MM.enemies.push(new MoonCrow(...MM_CROW),new BoxBobcat(...MM_BOB));
+const MM_BOB=[748,1086],MM_BOB2=[184,176];
+MM.enemies.push(new MoonCrow(...MM_CROW),new BoxBobcat(...MM_BOB),new BoxBobcat(...MM_BOB2));
 /* Sundown Ridge's west end now leads on into the meadows */
 RG.exits.push({test:d=>d.x<=36&&Math.abs(d.y-rgPY(d.x))<30,to:'meadows',at:[MM_W-24,MM_PY],face:'left',push:null});
 WORLD_W=768;WORLD_H=560;

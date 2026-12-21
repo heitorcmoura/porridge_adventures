@@ -61,7 +61,13 @@ Porridge waking on her dog bed in the living room with her two dads.
   Music: Journey. Enemy: `class MoonCrow` (sunglasses; looks up, gathers moonlight, aims, fires a beam; 3 hp; one at `MM_CROW`) and `class BoxBobcat` (boxing gloves; bounces, hops in zig-zag inside `BOB_AGGRO`, winds up crouched with a "!", then lunges with a jab and sometimes a follow-up cross (`ext()` is arm reach); one at `MM_BOB`). Both show the usual red health pips above them once hurt; the bobcat has 4 hp.
   The map extends north (`MM_NY`): the first islands sit at the south, and walkways lead up to a farmstead island and two more islands beyond it.
   On the farmstead island, buildings have raised decks that Porridge can Borji Jump up to and between (`MM_ST`: granary, barn loft, shed roof, lookout tower, and a balcony on the north-east island).
-  Each has a deck (grid value 3), a south wall (4, `MM.face`; landing on it slides her down via `MM.faceDrop`) and a railing (5); treats sit on top.
+  The buildings are staggered, not in a row. Each has a deck (grid value 3), a front wall facing south (4, `MM.face`; landing on it slides her down via `MM.faceDrop`),
+  low side walls or a railing (5) and what's left of a back wall (6, its ragged top is `mmWallTop`); `mmPaintST` paints them. Treats and crates sit on top.
+  `MM.jumpBlock` keeps leaps honest: a jump can't pass through a farmhouse (`mmTall`), a back wall, or the side of a deck (only deck-to-deck hops cross those),
+  so the only way up or down is over the front wall. The engine's `bjAim` applies `M.jumpBlock` to the leap and to midair steering, and aims a leap that would land just
+  off solid ground at the spot it settles on (no snap on landing).
+  The farmhouses have add-ons drawn in the margins of `makeFarmhouse` (lean-to and woodpile, weathervane and cart wheel, well, outhouse and silo ladder).
+  An aurora ripples through the sky below the islands (`MM_AUR`, in `MM.back`). A second bobcat guards the north-west island (`MM_BOB2`).
 
 ## Still to build
 - The rest of the Astral Islands: more of the north (the north-west island's track at the top is the way on) and the way to the final fight.
