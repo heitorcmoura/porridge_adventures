@@ -44,7 +44,7 @@ Porridge waking on her dog bed in the living room with her two dads.
   `f` (function to run), `w` (wait seconds), `lock` (can't be skipped).
 - Sound effects: `sfx('name')` - a synthesizer switch statement (`case 'bark'` etc.).
 - Dialogue blips: each letter that types out plays a blip in the speaker's voice (`VOICES`, `voiceOf(who)`, `blip(V)` near `updateIntro`):
-  Porridge, Gigi (sleepy), Greg, Bryn (gentle), Keem, Loki, the Wild Spirit (deep, echoing), the dads, and a default. Tune a voice by editing its entry.
+  Porridge, Gigi (sleepy), Greg, Bryn (gentle), Keem, Loki, the Wild Spirit (deep, echoing), the dads, and a default. Tune a voice by editing its entry (`v` is its volume). Music dips to 60% while a line is on screen (`duck` in `musicUpdate`).
 - Music: `MUSIC` and `MAP_MUSIC` near "==== music ====". `musicTargets()` decides which track plays.
 - Saving: `saveGame()` / `loadGame()` (localStorage, autosaves on map change and every 8 s).
   A title screen (Continue / New Game) appears only when a save exists and DEBUG is off.

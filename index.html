@@ -296,16 +296,16 @@ const typedN=L=>{let n=0;while(n<L.times.length&&L.times[n]<=L.lt)n++;return n};
 /* dialogue voices: each speaker's text blips with its own little sound.
    w: waveform, f: pitch, b: pitch at the end of the blip, d: length, v: volume, every: blip on every nth letter, echo: through the cave echo */
 const VOICES={
-  porridge:{w:'square',f:740,b:700,d:0.028,v:0.016,every:1},
-  gigi:{w:'sine',f:250,b:205,d:0.11,v:0.05,every:2,soft:true},            /* drowsy, slow and low */
-  greg:{w:'triangle',f:300,b:270,d:0.05,v:0.04,every:1,knock:true},
-  bryn:{w:'sine',f:900,b:860,d:0.05,v:0.035,every:1,soft:true},           /* gentle */
-  keem:{w:'triangle',f:560,b:600,d:0.03,v:0.035,every:1,nasal:true},
-  loki:{w:'square',f:620,b:760,d:0.03,v:0.014,every:1},
-  spirit:{w:'sine',f:96,b:80,d:0.16,v:0.09,every:2,echo:true,deep:true},  /* deep and reverberating */
-  dad1:{w:'sine',f:330,b:320,d:0.07,v:0.04,every:1,echo:true,soft:true},
-  dad2:{w:'sine',f:392,b:380,d:0.07,v:0.04,every:1,echo:true,soft:true},
-  npc:{w:'triangle',f:520,b:500,d:0.035,v:0.03,every:1}};
+  porridge:{w:'square',f:740,b:700,d:0.03,v:0.04,every:1},
+  gigi:{w:'triangle',f:300,b:240,d:0.11,v:0.12,every:2,soft:true},          /* drowsy, slow and low */
+  greg:{w:'triangle',f:320,b:280,d:0.05,v:0.1,every:1,knock:true},
+  bryn:{w:'sine',f:900,b:860,d:0.05,v:0.1,every:1,soft:true},              /* gentle */
+  keem:{w:'triangle',f:560,b:600,d:0.035,v:0.09,every:1,nasal:true},
+  loki:{w:'square',f:620,b:760,d:0.03,v:0.04,every:1},
+  spirit:{w:'triangle',f:150,b:128,d:0.17,v:0.2,every:2,echo:true,deep:true}, /* deep and reverberating */
+  dad1:{w:'triangle',f:330,b:320,d:0.07,v:0.1,every:1,echo:true,soft:true},
+  dad2:{w:'triangle',f:392,b:380,d:0.07,v:0.1,every:1,echo:true,soft:true},
+  npc:{w:'triangle',f:520,b:500,d:0.035,v:0.08,every:1}};
 function voiceOf(who){if(!who)return VOICES.porridge;if(who==='voice')return VOICES.gigi;   /* 'voice' is Gigi calling out unseen in her cave */if(who==='WS'||(typeof WS!=='undefined'&&who===WS))return VOICES.spirit;
   if(typeof GH1!=='undefined'&&who===GH1)return VOICES.dad1;if(typeof GH2!=='undefined'&&who===GH2)return VOICES.dad2;
   /* instanceof rather than class names, so a minified copy still knows who is speaking */
@@ -313,9 +313,10 @@ function voiceOf(who){if(!who)return VOICES.porridge;if(who==='voice')return VOI
 function blip(V){if(!SND.ctx||SND.ctx.state!=='running')return;const c=SND.ctx,t=c.currentTime,j=1+(Math.random()-0.5)*(V.deep?0.06:0.1),out=V.echo?SND.cave:SND.master;
   const one=(type,f0,f1,d,vol)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);
     g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+(V.soft||V.deep?0.012:0.003));g.gain.exponentialRampToValueAtTime(0.0001,t+d);
-    let node=o;if(V.soft||V.deep){const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=V.deep?420:1800;o.connect(fl);node=fl}node.connect(g);g.connect(out);o.start(t);o.stop(t+d+0.05)};
+    let node=o;if(V.soft||V.deep){const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=V.deep?1100:2400;o.connect(fl);node=fl}node.connect(g);g.connect(out);o.start(t);o.stop(t+d+0.05)};
   one(V.w,V.f*j,V.b*j,V.d,V.v);
-  if(V.deep){one('triangle',V.f*j*2,V.b*j*2,V.d*0.8,V.v*0.4);one('sine',V.f*j*0.5,V.b*j*0.5,V.d*1.2,V.v*0.6)}
+  /* the deep voice: a growl an octave down for weight, and a harmonic above so phone speakers (which can't play deep notes) still carry it */
+  if(V.deep){one('sawtooth',V.f*j*2,V.b*j*2,V.d*0.8,V.v*0.25);one('sine',V.f*j*0.5,V.b*j*0.5,V.d*1.2,V.v*0.7);one('square',V.f*j*3,V.b*j*3,V.d*0.5,V.v*0.08)}
   if(V.nasal)one('square',V.f*j*1.5,V.b*j*1.5,V.d*0.7,V.v*0.25);
   if(V.knock)nz(0.025,V.v*0.5,'bandpass',900*j,2)}
 function updateIntro(dt){
@@ -6079,7 +6080,8 @@ function musicTargets(){const w={};if(title){w.meadow=0.7;return w}if(!M)return 
   const id=MAP_MUSIC[M.id];if(id)w[id]=1;return w}
 const musState={};
 function musicUpdate(dt){if(!SND.ctx)return;const W=musicTargets();
-  for(const id in MUSIC){const tr=MUSIC[id],st=musState[id]||(musState[id]={state:'idle',v:0}),want=(W[id]||0)*tr.vol;
+  const duck=intro.on&&intro.line?0.6:1;   /* music dips while someone talks, so the voice blips stand out */
+  for(const id in MUSIC){const tr=MUSIC[id],st=musState[id]||(musState[id]={state:'idle',v:0}),want=(W[id]||0)*tr.vol*duck;
     if(st.state==='idle'){if(want<=0)continue;st.state='loading';
       fetch(tr.src).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(ab=>SND.ctx.decodeAudioData(ab)).then(buf=>{st.buf=buf;st.state='ready'}).catch(()=>{st.state='missing'});continue}
     if(st.state!=='ready')continue;
