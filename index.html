@@ -306,7 +306,7 @@ const VOICES={
   dad1:{w:'triangle',f:330,b:320,d:0.07,v:0.1,every:1,echo:true,soft:true},
   dad2:{w:'triangle',f:392,b:380,d:0.07,v:0.1,every:1,echo:true,soft:true},
   npc:{w:'triangle',f:520,b:500,d:0.035,v:0.08,every:1}};
-function voiceOf(who){if(!who)return VOICES.porridge;if(who==='voice')return VOICES.gigi;   /* 'voice' is Gigi calling out unseen in her cave */if(who==='WS'||(typeof WS!=='undefined'&&who===WS))return VOICES.spirit;
+function voiceOf(who){if(!who)return VOICES.porridge;if(who==='voice')return VOICES.gigi;if(who==='wsvoice')return VOICES.spirit;   /* 'wsvoice' is the Wild Spirit speaking unseen */   /* 'voice' is Gigi calling out unseen in her cave */if(who==='WS'||(typeof WS!=='undefined'&&who===WS))return VOICES.spirit;
   if(typeof GH1!=='undefined'&&who===GH1)return VOICES.dad1;if(typeof GH2!=='undefined'&&who===GH2)return VOICES.dad2;
   /* instanceof rather than class names, so a minified copy still knows who is speaking */
   const k=who instanceof Gigi?'gigi':who instanceof Greg?'greg':who instanceof Bryn?'bryn':who instanceof Fox?'keem':(who instanceof Loki||who instanceof LokiBoss)?'loki':null;return VOICES[k]||VOICES.npc}
@@ -353,7 +353,7 @@ function wrapText(s,maxW){const words=s.split(' '),out=[];let cur='';for(const w
 function drawDialogue(g,DX,DY,T){
   const L=intro.line;if(!L)return;
   let n=0;while(n<L.times.length&&L.times[n]<=L.lt)n++;
-  const voice=L.who==='voice',ent=L.who&&!voice?L.who:null;
+  const voice=L.who==='voice'||L.who==='wsvoice',ent=L.who&&!voice?L.who:null;
   let off=null;
   if(ent){DX=Math.round(ent.x-camX);DY=Math.round(ent.y-camY)-(ent.talkH||0);const ex=ent.x-camX,ey=ent.y-camY-10;
     if(ex<4||ex>VW-4||ey<10||ey>VH-4){const dl=ex,dr=VW-ex,du=ey,dd=VH-ey,m=Math.min(dl<0?-1e9:1e9,0);off=ex<4?'l':ex>VW-4?'r':ey<10?'u':'d';
@@ -1878,7 +1878,7 @@ function updateExtras(dt){
   if(dog.bk){const b=dog.bk;b.t+=dt;
     if(intro.on||trans||dog.dead||dog.borji||dog.fall)dog.bk=null;
     else if(b.ph==='in'){const d=DIRV[dog.face];if(Math.random()<dt*40){const a=Math.random()*TAU,r=mr(10,16),mx=dog.x+d[0]*9,mz=12;addPart({x:mx+Math.cos(a)*r,y:dog.y+d[1]*4,z:mz+Math.sin(a)*r*0.6,vx:-Math.cos(a)*r*5,vy:0,vz:-Math.sin(a)*r*3,g:0,life:0.18,max:0.18,col:'rgba(230,244,255,0.8)'})}
-      if(b.t>=0.22){b.ph='out';b.t=0;sfx('bark');scareT=0.9;scareK=0.3;woof={t:0};fireBark()}}
+      if(b.t>=0.22){b.ph='out';b.t=0;sfx('bark');scareT=0.9;scareK=0.3;woof={t:0};fireBark();if(M.onBark)M.onBark()}}
     else if(b.t>=0.3)dog.bk=null}
   updateWaves(dt);
 }
@@ -4634,7 +4634,7 @@ const MMP=[[[MM_W+14,MM_PY],[1010,942],[900,930],[800,876],[720,854],[612,902],[
   [[650,886],[640,780],[648,680],[648,620],[636,556]],
   /* on from the farmstead to the north-east and north-west islands */
   [[720,470],[790,400],[850,340],[884,300]],
-  [[376,480],[330,380],[288,280],[256,200],[244,80]],
+  [[376,480],[330,380],[288,280],[256,200],[244,-12]],
   /* a farm track through the farmstead, joining the walkways */
   [[540,590],[548,500],[600,462],[720,470]],[[548,500],[470,470],[376,480]]];
 MM.paths=MMP;
@@ -5050,6 +5050,300 @@ const MM_BOB=[748,1086],MM_BOB2=[184,176];
 MM.enemies.push(new MoonCrow(...MM_CROW),new BoxBobcat(...MM_BOB),new BoxBobcat(...MM_BOB2),MM_SC,
   /* more of them about the islands */
   new MoonCrow(96,952),new MoonCrow(985,244),new BoxBobcat(1040,990),new BoxBobcat(924,312));
+/* ==== The Wandering Isles: north of the Astral Islands. A singing crystal walkway that only holds while it rings (a bark lights it
+   for a few seconds), a looping island where only the things from home lead the right way (every wild lure leads back to the start),
+   and an island of star stones whose constellation draws the dads' house, with the window lit, across the sky ==== */
+WORLD_W=600;WORLD_H=1440;
+const WI=newMap('wander');MAPS.wander=WI;useMap(WI);WI.name='The Wandering Isles';WI.noLeaves=true;WI.wind=0.03;
+const WI_W=600,WI_H=1440;
+/* islands (x, y, rx, ry): the landing from the Astral Islands, the far end of the singing walkway, the looping island, the star island */
+const WII=[[300,1350,110,70],[306,955,74,48],[300,670,165,105],[300,265,165,112]];
+const WI_GP=[[300,1292],[262,1220],[322,1150],[276,1080],[306,996]];                 /* the singing walkway (ghost crystal) */
+const WI_MW=[[150,668],[100,650],[50,676],[4,690]],WI_ME=[[450,668],[500,650],[550,676],[596,690]],WI_MN=[[300,575],[290,505],[310,440],[300,372]];
+const WI_BR=[[300,168],[296,96],[300,8]];                                              /* the bridge the constellation raises */
+const WIP=[[[300,WI_H+14],[300,1404]],[[306,912],[296,850],[300,772]],WI_MW,WI_ME,WI_MN,
+  [[150,668],[230,690],[300,694],[370,690],[450,668]],[[300,575],[300,694],[300,772]],[[300,1404],[300,1300]],[[306,1000],[306,912]],[[300,372],[300,330]]];
+WI.paths=WIP;
+const WI_POOL={x:300,y:258,rx:30,ry:17};
+/* the star stones, in the order the constellation is drawn: base left, wall left, roof peak, wall right, base right, then the window */
+const WI_ST=[[225,325],[225,248],[300,190],[375,248],[375,325],[262,306]];
+const WI_STC=[300,262];
+function wiIsle(x,y){for(const[cx,cy,rx,ry]of WII){const a=((x-cx)/rx)**2+((y-cy)/ry)**2;if(a>1.5)continue;const n=(vnoise(x+11,y,22)-0.5)*0.5+(vnoise(x+70,y,7)-0.5)*0.12;if(a<1+n)return true}return false}
+const wiPoolIn=(x,y)=>((x-WI_POOL.x)/WI_POOL.rx)**2+((y-WI_POOL.y)/WI_POOL.ry)**2<1+(vnoise(x*1.3,y*1.3,5)-0.5)*0.25;
+/* jagged crystal walkways, as on the Astral Islands: the width along each side jumps every 7 px */
+function wiJag(PS,seed,base=15){const N=WI_W*WI_H,D=new Float32Array(N).fill(1e9),Wd=new Float32Array(N),out=new Uint8Array(N);
+  for(let pi=0;pi<PS.length;pi++){const P=PS[pi];let arc=0;
+    for(let i=0;i<P.length-1;i++){const[ax,ay]=P[i],[bx,by]=P[i+1],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy)||1;
+      for(let y=Math.max(0,Math.floor(Math.min(ay,by)-28));y<=Math.min(WI_H-1,Math.ceil(Math.max(ay,by)+28));y++)
+        for(let x=Math.max(0,Math.floor(Math.min(ax,bx)-28));x<=Math.min(WI_W-1,Math.ceil(Math.max(ax,bx)+28));x++){
+          const t=clamp(((x-ax)*dx+(y-ay)*dy)/(L*L),0,1),d=Math.hypot(x-ax-dx*t,y-ay-dy*t),j=y*WI_W+x;if(d>=D[j])continue;
+          const side=(dx*(y-ay)-dy*(x-ax))>0?1:0,u=(arc+t*L)/7,k=Math.floor(u),f=u-k,h=q=>hash(q+pi*977+seed*131,side*31+5)*10-3;D[j]=d;Wd[j]=base+h(k)*(1-f)+h(k+1)*f}
+      arc+=L}}
+  for(let j=0;j<N;j++)out[j]=D[j]<Wd[j]?1:0;return out}
+/* 0 sky, 1 grass, 2 crystal, 3 ghost crystal (solid only while lit), 4 the hidden bridge, 7 the star pool */
+const WIG=new Uint8Array(WI_W*WI_H);
+{const RJ=wiJag(WIP,11),GJ=wiJag([WI_GP],23,21),BJ=wiJag([WI_BR],37);
+ for(let y=0;y<WI_H;y++)for(let x=0;x<WI_W;x++){const i=y*WI_W+x;WIG[i]=wiIsle(x,y)?(wiPoolIn(x,y)?7:1):RJ[i]?2:GJ[i]?3:BJ[i]?4:0}}
+const wiG=(x,y)=>{x=Math.floor(x);y=Math.floor(y);if(x<0||x>=WI_W||y<0)return 0;if(y>=WI_H)return Math.abs(x-300)<24?1:0;return WIG[y*WI_W+x]};
+/* barking at the singing walkway lights a patch of it; it holds for WI_LIT seconds, blinking as it runs out */
+const WI_LIT=5,WI_LR=66;
+const wiLit=(x,y)=>{for(const l of WI.lights)if(l.t>0&&(x-l.x)**2+((y-l.y)*1.15)**2<WI_LR*WI_LR)return true;return false};
+const wiW=(x,y)=>{const v=wiG(x,y);return v===1||v===2||(v===3&&wiLit(x,y))||(v===4&&WI.starsDone)};
+WI.solid=(x,y)=>y<30||!wiW(x,y)||!wiW(x-4,y)||!wiW(x+4,y)||!wiW(x,y-3);
+WI.pit=(x,y)=>wiG(x,y)===3&&!wiLit(x,y);
+WI.edgeFall=true;WI.level=()=>0;WI.spawn=[300,WI_H-16];
+WI.surface=(x,y)=>{const v=wiG(x,y);return v===2||v===3||v===4?'stone':pathDist(x,y,WIP)<8?'dirt':'grass'};
+WI.exits=[{test:d=>d.y>=WI_H-8&&Math.abs(d.x-300)<26,to:'meadows',at:[244,30],face:'down',push:[0,1]}];
+WI.focus=()=>WI.look?{x:300,y:104}:{x:dog.x,y:dog.y-10};
+Object.assign(WI,{look:0,stage:0,loops:0,sn:0,lights:[],sniff:0,rise:null,bt:null,onSt:-1,safe:null,pend:null,clear:0,fizz:0,
+  hintSeen:false,mazeDone:false,loop1:false,loop3:false,starsDone:false,endSeen:false});
+/* the loop: which way is right at each step, the thing from home that marks it, and the wild lures on the wrong ways */
+const WI_SEQ=['w','e','w','n'],WI_HOME=['sock','ball','duck','leash'],
+  WI_LURE=[{e:'rabbit',n:'mush'},{w:'feather',n:'rabbit'},{e:'mush',n:'cone'},{w:'rabbit',e:'feather'}];
+const WI_SLOT={w:[180,678],e:[420,678],n:[300,600]},WI_BACK=[300,758];
+const WI_TRAIL={w:[[180,678],...WI_MW],e:[[420,678],...WI_ME],n:[[300,600],...WI_MN]};
+const wiStage=()=>WI.mazeDone?3:WI.stage;
+const WI_LANT=[[262,744],[248,726],[238,706]];
+/* trees, bushes and treats */
+{const okP=(x,y,m)=>wiG(x,y)===1&&wiG(x-m,y)===1&&wiG(x+m,y)===1&&wiG(x,y-m*0.6)===1&&wiG(x,y+6)===1&&pathDist(x,y,WIP)>22&&
+   WI_ST.every(s=>Math.hypot(x-s[0],y-s[1])>30)&&((x-WI_POOL.x)/(WI_POOL.rx+24))**2+((y-WI_POOL.y)/(WI_POOL.ry+30))**2>1&&
+   Object.values(WI_SLOT).every(s=>Math.hypot(x-s[0],y-s[1])>34)&&WI_LANT.every(s=>Math.hypot(x-s[0],y-s[1])>22)&&Math.hypot(x-300,y-1300)>40;
+ for(let i=0,n=0;i<3000&&n<30;i++){const x=rr(20,WI_W-20),y=rr(150,WI_H-40);if(!okP(x,y,16)||hitsCollider(x,y,30))continue;addTree(x,y,rnd()<0.4);n++}
+ for(let i=0,n=0;i<2000&&n<16;i++){const x=rr(20,WI_W-20),y=rr(150,WI_H-40);if(!okP(x,y,10)||hitsCollider(x,y,16))continue;const r=ri(7,10);const art=makeBush(r,rnd()<0.3);const b={x:Math.round(x),y:Math.round(y),r,...art};bushes.push(b);colliders.push({x:b.x,y:b.y-3,r:r-1});n++}
+}
+/* ---- painting ---- */
+const WI_GA=mk(WI_W,WI_H),WI_GB=WI.ground,WI_GLIT=mk(WI_W,WI_H),WI_BRC=mk(WI_W,180),WI_CM=mk(WI_W,WI_H),WI_CMB=mk(WI_W,WI_H),WI_GM=mk(WI_W,WI_H),WI_TMP=mk(8,8);
+const WI_BLOOM=[],WI_GLINT=[];
+(function genWander(){
+  const GR=[[34,66,34],[41,80,39],[50,94,45],[62,108,52],[78,126,60],[96,142,66]],DIRT=[[92,70,46],[106,82,54],[124,97,64],[142,113,76]],CRY=[[150,206,240],[156,226,214],[186,190,246]];
+  const grass=(x,y)=>{const n=vnoise(x,y,26)*0.6+vnoise(x+300,y+90,7)*0.4;return GR[clamp(Math.floor(n*3.4+0.6+(hash(x,y)-0.5)*0.9),0,5)]};
+  const at=(x,y)=>x<0||y<0||x>=WI_W||y>=WI_H?0:WIG[y*WI_W+x];
+  const crys=(x,y,same)=>{let e=0;for(const[ox,oy]of[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]])if(!same(at(x+ox,y+oy))){e=Math.abs(ox)+Math.abs(oy);break}
+    const F=mmFacet(x,y),pc=CRY[Math.floor(F.h*3)],lit=0.62+F.h2*0.5+F.g*0.28;
+    if(e===1)return[232,250,255,245];if(e===2)return[196,232,255,210];
+    if(F.edge<1)return F.up?[246,252,255,235]:[92,110,170,200];if(F.edge<2&&F.up)return[214,240,255,190];
+    if(F.g>0.9&&hash(x,y)<0.5)return[250,254,255,200];
+    return[...pc.map(q=>Math.min(255,Math.round(q*lit))),96+Math.round(F.h2*70+F.g*40)]};
+  const img=new ImageData(WI_W,WI_H),D=img.data,gl=new ImageData(WI_W,WI_H),GL=gl.data,br=new ImageData(WI_W,180),BR=br.data;
+  for(let y=0;y<WI_H;y++)for(let x=0;x<WI_W;x++){const i=(y*WI_W+x)*4,g=WIG[y*WI_W+x];let c=null;
+    if(g===7){/* the star pool: dark and still, full of reflected stars */
+      let e=9;for(let k=1;k<=8&&e===9;k++)for(const[ox,oy]of[[k,0],[-k,0],[0,k],[0,-k]])if(at(x+ox,y+oy)!==7){e=k;break}
+      const dp=Math.min(1,e/6);c=[Math.round(30-dp*20),Math.round(40-dp*28),Math.round(84-dp*40),255];if(e===1)c=[120,130,160,255];else if(e===2)c=[40,48,90,255];
+      if(hash(x,y)<0.012)c=[200,220,255,255]}
+    else if(g===1){c=[...grass(x,y),255];
+      const pd=pathDist(x,y,WIP)+(vnoise(x,y,9)-0.5)*7;if(pd<8.5){const q=DIRT[clamp(Math.floor(vnoise(x+50,y,5)*2.2+(hash(x+7,y)-0.5)*1.3+(pd<5?0.8:0)),0,3)];c=[...q,255]}else if(pd<10.5&&hash(x,y+3)<0.5)c=[80,86,46,255];
+      let up=0,dn=0;for(let k=1;k<=4;k++){const vd=at(x,y+k),vu=at(x,y-k);if(!dn&&vd!==1&&vd!==7)dn=k;if(!up&&vu!==1&&vu!==7)up=k}
+      if(up===1)c=[30,34,26,255];else if(up===2)c=[150,186,96,255];else if(up===3)c=[118,160,78,255];
+      if(dn===1)c=[30,34,26,255];else if(dn===2)c=[104,148,70,255];
+      let pw=0;for(let k=1;k<=3&&!pw;k++)for(const[ox,oy]of[[k,0],[-k,0],[0,k],[0,-k]])if(at(x+ox,y+oy)===7){pw=k;break}
+      if(pw)c=pw===1?(hash(x,y)<0.5?[170,176,196,255]:[96,100,124,255]):pw===2?[120,124,146,255]:c}
+    else if(g===2)c=crys(x,y,v=>v!==0);
+    else if(g===3){/* ghost crystal: only its outline and a faint haze; the full look is kept aside for when it is lit */
+      const q=crys(x,y,v=>v!==0&&v!==1);GL[i]=q[0];GL[i+1]=q[1];GL[i+2]=q[2];GL[i+3]=q[3];
+      const edge=q[3]>=210;c=[q[0],q[1],q[2],Math.round(q[3]*(edge?0.45:0.16))]}
+    else if(g===4){const q=crys(x,y,v=>v!==0);if(y<180){const j=(y*WI_W+x)*4;BR[j]=q[0];BR[j+1]=q[1];BR[j+2]=q[2];BR[j+3]=q[3]}c=q}
+    else{/* below an island: layered rock with roots and glowing tips; below a walkway, the crystal's thickness */
+      let d=0,t=0;for(let k=1;k<=44;k++){if(y-k<0)break;const v=WIG[(y-k)*WI_W+x];if(v){d=k;t=v;break}}
+      const dep=t===1?Math.round(12+vnoise(x*0.9,7,23)*22+vnoise(x*2.3,11,6)*10-(hash(x>>1,3)<0.12?0:4)):0;
+      if((t===2||t===4)&&d<=5){const f=d/5;c=[Math.round(150-f*60),Math.round(200-f*80),255,Math.round(200-f*120)];if(d===5||(x%9===0&&d>2))c=[90,110,190,c[3]];
+        if(t===4&&y<180){const j=(y*WI_W+x)*4;BR[j]=c[0];BR[j+1]=c[1];BR[j+2]=c[2];BR[j+3]=c[3]}}
+      else if(t===1&&d<=dep){const k3=d/dep,band=Math.floor((d+vnoise(x,3,9)*4)/4)%3,n2=hash(x,y*3)*12;
+        const base=[[86,74,82],[70,62,78],[96,84,86]][band];c=[...base.map((q,j)=>Math.round(q*(1-k3*0.55)+n2-(j===2?0:k3*8))),255];
+        if(d<=2)c=[52,40,34,255];else if(d<=4&&hash(x,y)<0.35)c=[70,54,40,255];
+        if(((x+Math.floor(y/3))%7)===0)c=[c[0]-12,c[1]-12,c[2]-12,255];if(x%2===0&&hash(x,d)<0.04)c=[c[0]+22,c[1]+22,c[2]+22,255];
+        if(d>=dep-3&&dep>26&&hash(x>>2,5)<0.5)c=[150,210,255,255];if(d===dep)c=[24,22,32,255]}
+      else if(t===1&&d<=dep+10&&hash(x,9)<0.07)c=hash(x,d)<0.8?[60,48,36,255]:null}
+    if(!c)continue;D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=c[3]}
+  /* ground A is ground B without the bridge (and its underside) */
+  const ia=new ImageData(new Uint8ClampedArray(D),WI_W,WI_H),A=ia.data;
+  for(let y=0;y<180;y++)for(let x=0;x<WI_W;x++){const j=y*WI_W+x;if(WIG[j]===4){A[j*4+3]=0;continue}
+    if(WIG[j]===0)for(let k=1;k<=5&&y-k>=0;k++){const v=WIG[j-k*WI_W];if(v===4){A[j*4+3]=0;break}if(v)break}}
+  WI_GB.getContext('2d').putImageData(img,0,0);WI_GA.getContext('2d').putImageData(ia,0,0);
+  WI_GLIT.getContext('2d').putImageData(gl,0,0);WI_BRC.getContext('2d').putImageData(br,0,0);
+  const mask=(cv,f)=>{const m=cv.getContext('2d'),mi=m.createImageData(WI_W,WI_H);for(let i=0;i<WIG.length;i++)if(f(WIG[i])){mi.data[i*4]=mi.data[i*4+1]=mi.data[i*4+2]=255;mi.data[i*4+3]=255}m.putImageData(mi,0,0)};
+  mask(WI_CM,v=>v===2);mask(WI_CMB,v=>v===2||v===4);mask(WI_GM,v=>v===3);
+  /* things drawn on top, the same on both grounds */
+  const open=(x,y)=>wiG(x,y)===1&&wiG(x,y+4)===1&&wiG(x,y-4)===1&&pathDist(x,y,WIP)>11&&WI_ST.every(s=>Math.hypot(x-s[0],(y-s[1])*1.4)>12);
+  const tufts=[],flowers=[],blooms=[],stones=[];
+  for(let i=0;i<4000;i++){const x=ri(0,WI_W),y=ri(0,WI_H);if(open(x,y))tufts.push([x,y])}
+  for(let i=0;i<700;i++){const x=ri(0,WI_W),y=ri(0,WI_H);if(open(x,y))flowers.push([x,y,ri(0,4)])}
+  for(let n=0,tries=0;n<40&&tries<4000;tries++){const x=ri(10,WI_W-10),y=ri(10,WI_H-10);if(!open(x,y)||hitsCollider(x,y,10)||trees.some(t=>Math.abs(x-t.x)<t.r+8&&y<t.y+8&&y>t.y-80))continue;n++;
+    const k=[];for(let q=0;q<ri(4,8);q++){const fx=x+ri(-6,6),fy=y+ri(-4,4);if(open(fx,fy))k.push([fx,fy])}blooms.push({k,c:n%3})}
+  for(let n=0,tries=0;n<40&&tries<3000;tries++){const x=ri(10,WI_W-10),y=ri(10,WI_H-10);if(!open(x,y)||hitsCollider(x,y,8))continue;n++;stones.push([x,y,ri(2,4)])}
+  const fl=['#f4f0e8','#f2d24a','#b58ad8','#ec86a4','#9ec8f0'];
+  for(const cv of[WI_GB,WI_GA]){const gc=cv.getContext('2d'),P=(x,y,c)=>{gc.fillStyle=c;gc.fillRect(x,y,1,1)};
+    for(const[x,y]of tufts){P(x,y+1,'#264a24');P(x+2,y+1,'#264a24');P(x+1,y,'#6aa452');P(x+1,y+1,'#4e8a40')}
+    for(const[x,y,c]of flowers){P(x,y,fl[c]);P(x,y+1,'#2f6a2a')}
+    const sh=gc.getImageData(0,0,WI_W,WI_H),S=sh.data;const shade=(cx,cy,rx,ry,f)=>{for(let y=Math.floor(cy-ry);y<=cy+ry;y++){if(y<0||y>=WI_H)continue;for(let x=Math.floor(cx-rx);x<=cx+rx;x++){if(x<0||x>=WI_W)continue;const a=(x-cx)/rx,b=(y-cy)/ry;if(a*a+b*b>=1)continue;const i=(y*WI_W+x)*4;if(S[i+3]<255)continue;S[i]*=f;S[i+1]*=f;S[i+2]*=f*1.05}}};
+    for(const t of trees)shade(t.x+7,t.y-5,t.r+4,t.r*0.78,0.62);for(const b of bushes)shade(b.x+2,b.y-1,b.r+2,b.r*0.45,0.66);gc.putImageData(sh,0,0);
+    for(const b of blooms){const col=['#e8f4ff','#a8e4ff','#c8b8ff'][b.c];for(const[fx,fy]of b.k){P(fx,fy+1,'#2a5a3a');P(fx,fy+2,'#2a5a3a');P(fx-1,fy,col);P(fx+1,fy,col);P(fx,fy-1,col);P(fx,fy,'#ffffff');if(cv===WI_GB)WI_BLOOM.push({x:fx,y:fy,p:hash(fx,fy)*6,c:b.c})}}
+    for(const[x,y,w]of stones){gc.fillStyle='#1c2a1c';gc.fillRect(x-w,y,w*2+1,2);gc.fillStyle='#6a6a78';gc.fillRect(x-w+1,y-2,w*2-1,2);gc.fillStyle='#8a8a98';gc.fillRect(x-w+1,y-2,w,1);gc.fillStyle='#3e6a30';gc.fillRect(x-w+1,y-2,Math.max(1,w-1),1)}
+    /* the star stones: flat, worn plates, each carved with a star */
+    for(const[x,y]of WI_ST){ell(gc,x,y+1,10,5,'#161626');ell(gc,x,y,9,4,'#4e4e66');ell(gc,x-1,y-1,7,3,'#6e6e8a');
+      gc.fillStyle='#a8b8e8';gc.fillRect(x-2,y-1,5,1);gc.fillRect(x,y-3,1,5);gc.fillStyle='#d8e4ff';gc.fillRect(x,y-1,1,1);gc.fillStyle='#3a3a52';gc.fillRect(x-6,y+2,12,1)}}
+  for(let cy=0;cy*MM_FS<WI_H;cy++)for(let cx=0;cx*MM_FS<WI_W;cx++){const[sx,sy]=mmSeed(cx,cy);if(wiG(sx,sy)===2&&hash(cx,cy+9)<0.45)WI_GLINT.push({x:Math.round(sx+(hash(cx,cy+4)-0.5)*6),y:Math.round(sy+(hash(cx+3,cy)-0.5)*6),p:hash(cx+8,cy+8)*TAU,s:0.6+hash(cx+1,cy+2)*1.2})}})();
+WI.ground=WI_GA;ground=WI_GA;
+/* ---- the things by each way off the looping island: something from home on the right way, something wild on the others ---- */
+class WiSlot{
+  constructor(d){this.d=d;[this.x,this.y]=WI_SLOT[d];this.key=-1;this.run=null;this.rb=new Rabbit(this.x,this.y);this.a=Math.random()*9}
+  get high(){return false}
+  kind(){const s=wiStage();return WI_SEQ[s]===this.d?WI_HOME[s]:WI_LURE[s][this.d]}
+  update(dt){this.a+=dt;const k=wiStage()*1000+WI.loops;if(k!==this.key){this.key=k;this.run=null}
+    if(this.run)this.run.t+=dt;
+    else if(this.kind()==='rabbit'&&!intro.on&&!trans&&Math.hypot(dog.x-this.x,dog.y-this.y)<54){this.run={t:0};sfx('flutter')}}
+  where(){/* the lure rabbit bounds off down its walkway into the mist */
+    const P=WI_TRAIL[this.d];let u=this.run.t*95;for(let i=0;i<P.length-1;i++){const L=Math.hypot(P[i+1][0]-P[i][0],P[i+1][1]-P[i][1]);if(u<=L){const f=u/L;return[P[i][0]+(P[i+1][0]-P[i][0])*f,P[i][1]+(P[i+1][1]-P[i][1])*f,P[i+1][0]<P[i][0],1]}u-=L}
+    return[P[P.length-1][0],P[P.length-1][1],false,0]}
+  shadow(g){if(this.kind()==='rabbit'&&this.run)return;ell(g,this.x-camX,this.y-camY,4,1,'rgba(10,20,8,0.3)')}
+  draw(g){const k=this.kind(),X=Math.round(this.x-camX),Y=Math.round(this.y-camY);
+    if(k==='rabbit'){const rb=this.rb;let al=1;
+      if(this.run){const[x,y,fl,live]=this.where();rb.x=x;rb.y=y;rb.flip=fl;rb.hopT=0.1;rb.z=Math.abs(Math.sin(this.run.t*9))*5;
+        const far=this.d==='n'?y<500:this.d==='w'?x<90:x>510;al=!live?0:far?Math.max(0,1-(this.run.t-0.6)*1.5):1}
+      else{rb.x=this.x;rb.y=this.y;rb.z=0;rb.hopT=0;rb.state='idle';rb.alert=Math.hypot(dog.x-this.x,dog.y-this.y)<90;rb.a=this.a;rb.flip=this.d==='w'}
+      if(al<=0)return;g.globalAlpha=al;rb.draw(g);g.globalAlpha=1;return}
+    const bob=k==='feather'?Math.round(Math.sin(this.a*2)):0;
+    sprite(g,X,Y+bob,false,'#1a1420',(R,E)=>{
+      if(k==='sock'){R(-3,-8,3,6,'#f4f0e8');R(-3,-3,7,2,'#f4f0e8');R(-3,-7,3,1,'#c84a4a');R(-3,-5,3,1,'#c84a4a');R(-2,-8,1,6,'#fffaf2');R(3,-3,1,2,'#c8c0b8');R(-3,-2,7,1,'#d8d0c8')}
+      else if(k==='ball'){E(0,-3,3,3,'#b8d23a');E(-1,-4,2,2,'#d6ec5a');R(-3,-4,1,1,'#f4f8e0');R(-2,-3,1,1,'#f4f8e0');R(-1,-3,2,1,'#f4f8e0');R(1,-4,1,1,'#f4f8e0');R(2,-5,1,1,'#f4f8e0')}
+      else if(k==='duck'){E(0,-3,4,3,'#e8c032');E(-1,-4,3,2,'#f6da4a');E(2,-7,2,2,'#f6da4a');R(4,-7,2,1,'#e8823a');R(2,-8,1,1,'#120c0a');R(-2,-4,3,1,'#c8a028');R(-4,-5,1,2,'#f6da4a')}
+      else if(k==='leash'){const rd='#c83a3a',dk='#8a2424';R(-5,-6,9,1,rd);R(-5,-2,9,1,dk);R(-6,-5,1,3,rd);R(4,-5,1,3,dk);R(4,-2,4,1,rd);R(8,-3,2,2,'#c8c8d8');R(8,-3,1,1,'#f0f0f8');R(-3,-4,5,1,rd)}
+      else if(k==='feather'){for(let i=0;i<7;i++){R(-4+i,-2-i,2,1,i<2?'#6a5a4a':'#9a8a76');R(-3+i,-1-i,1,1,'#c8b8a2')}R(3,-9,1,1,'#e8dcc8')}
+      else if(k==='mush'){for(const[ox,s]of[[-4,0],[0,1],[4,0]]){R(ox,-3-s,1,3+s,'#e8e0d0');E(ox,-4-s,2+s,1+s,'#c83a3a');R(ox-1,-5-s,1,1,'#f8f0e8')}}
+      else if(k==='cone'){E(0,-4,3,4,'#6a4428');for(let r=0;r<4;r++){R(-2+(r%2),-7+r*2,2,1,'#9a6a3a');R(1-(r%2),-6+r*2,2,1,'#4a2e1a')}R(0,-9,1,1,'#3a5a2a')}
+    })}
+}
+for(const d of['w','e','n'])WI.critters.push(new WiSlot(d));
+/* three crystal lanterns by the way in: one lights for every right turn */
+WI_LANT.forEach(([x,y],i)=>WI.critters.push(new Prop(x,y,(g,X,Y)=>{const lit=wiStage()>i;sprite(g,X,Y,false,'#0e0e1c',R=>{R(-2,-2,5,2,'#3a3a52');R(-1,-10,3,8,'#4a4a6a');R(-1,-10,1,8,'#6a6a8a');
+  R(-1,-14,3,4,lit?'#c8f0ff':'#34405e');R(0,-15,1,1,lit?'#ffffff':'#4e5a7a');if(lit)R(0,-13,1,2,'#ffffff')})},{x,y:y-2,r:3})));
+for(const[x,y]of[[250,1340],[356,1372],[280,950],[200,300],[400,300],[420,220]])WI.critters.push(new Loot(x,y,1));
+WI.critters.push(new Kibble(330,960),new Kibble(250,196));
+/* ---- the scenes ---- */
+const WI_HINT=[{say:'[Porridge: placeholder - this walkway is so faint I can see the stars through it]'},{say:"[Porridge: placeholder - it hums when I get close... maybe it would answer a bark?]"}];
+const WI_LOOP1=[{w:0.5},{who:'wsvoice',say:'Every path in this wild leads back to me.'},{say:'[Porridge: placeholder - this is the same island... the wild things keep leading me in circles]'},{say:'[Porridge: placeholder - what would lead me home instead?]'}];
+const WI_LOOP3=[{w:0.5},{who:'wsvoice',say:'[Wild Spirit: placeholder - stop running, stay with the wild]'},{say:'[Porridge: placeholder - wait... that sock smells like Dad. Things from home. Follow the things from home!]'}];
+const WI_STARS=[{f:()=>{WI.look=true;WI.rise=0;sfx('learn')},w:2.2,lock:true},
+  {say:"[Porridge: placeholder - the stars make a house... it's OUR house]"},
+  {say:'[Porridge: placeholder - the window is lit, like when the dads leave the light on for me]'},
+  {f:()=>{WI.starsDone=true;WI.bt=0;sfx('magic');shake=Math.max(shake,0.2)},w:2.6,lock:true},
+  {say:'[Porridge: placeholder - a bridge... the way on]'},{f:()=>{WI.look=false},w:0.1}];
+const WI_END=[{say:'[Porridge: placeholder - the mist ahead is too thick to cross... for now]'}];
+/* ---- sounds: the crystal rings when lit; each star stone sings the next note of a rising chord ---- */
+function wiTone(f,d,v){if(!SND.ctx)return;tn('sine',f,0,d,v);tn('triangle',f*2,0,d*0.6,v*0.35)}
+function wiRing(){wiTone(1320,1.1,0.05);setTimeout(()=>wiTone(1760,1.3,0.04),70);setTimeout(()=>wiTone(990,1.4,0.04),140)}
+const WI_NOTES=[523,659,784,988,1175,1568];
+function wiChoose(d){const s=wiStage();
+  if(WI.mazeDone){startTrans(WI,WI_BACK,'up',null,null);return}
+  if(WI_SEQ[s]===d){if(d==='n'){WI.mazeDone=true;sfx('magic');return}
+    WI.stage=s+1;sfx('magic');startTrans(WI,WI_BACK,'up',null,null)}
+  else{WI.stage=0;WI.loops++;sfx('whisper');startTrans(WI,WI_BACK,'up',null,null);
+    if(!WI.loop1){WI.loop1=true;WI.pend=WI_LOOP1}else if(WI.loops>=3&&!WI.loop3){WI.loop3=true;WI.pend=WI_LOOP3}}}
+function wiMist(x,y){if(Math.abs(y-675)<60){if(x<74&&pathDist(x,y,[WI_MW])<30)return'w';if(x>526&&pathDist(x,y,[WI_ME])<30)return'e'}
+  if(!WI.mazeDone&&y<470&&y>380&&Math.abs(x-300)<60)return'n';return null}
+function wiStep(i){if(i<WI.sn)return;
+  if(i===WI.sn){WI.sn++;wiTone(WI_NOTES[i],1.2,0.06);const[x,y]=WI_ST[i];
+    for(let k=0;k<14;k++){const a=k/14*TAU;addPart({x:x+Math.cos(a)*6,y:y+Math.sin(a)*3,z:2,vx:Math.cos(a)*mr(10,24),vy:Math.sin(a)*mr(5,12),vz:mr(20,40),g:-10,life:0.8,max:0.8,col:'#d8ecff'})}
+    if(WI.sn===WI_ST.length)WI.pend=WI_STARS}
+  else{if(WI.sn>0){sfx('vanish');WI.fizz=0.6}WI.sn=0}}
+WI.onBark=()=>{const d=DIRV[dog.face];
+  if(pathDist(dog.x,dog.y,[WI_GP])<74){WI.lights.push({x:dog.x+d[0]*20,y:dog.y+d[1]*20,t:WI_LIT,T:WI_LIT});wiRing()}
+  if(((dog.x-300)/180)**2+((dog.y-670)/120)**2<1)WI.sniff=4};
+WI.onEnter=()=>{WI.look=false;WI.lights=[];WI.onSt=-1;WI.sn=WI.starsDone?WI_ST.length:0;if(WI.starsDone)WI.rise=1};
+WI.update=dt=>{
+  for(const l of WI.lights)l.t-=dt;if(WI.lights.some(l=>l.t<=0))WI.lights=WI.lights.filter(l=>l.t>0);
+  WI.sniff=Math.max(0,WI.sniff-dt);WI.fizz=Math.max(0,WI.fizz-dt);
+  if(WI.mazeDone)WI.clear=Math.min(1,WI.clear+dt*0.8);
+  if(WI.bt!==null&&WI.bt<1)WI.bt=Math.min(1,WI.bt+dt/2.2);
+  if(WI.rise!==null&&WI.rise<1)WI.rise=Math.min(1,WI.rise+dt/1.6);
+  const gw=WI.starsDone&&(WI.bt===null||WI.bt>=1)?WI_GB:WI_GA;if(WI.ground!==gw){WI.ground=gw;if(M===WI)ground=gw}
+  if(WI.pend&&!trans&&!intro.on&&!dog.borji&&!dog.fall){const s=WI.pend;WI.pend=null;startScene(s);return}
+  if(intro.on||trans||dog.dead)return;
+  const free=!dog.borji&&!dog.fall;if(!free)return;
+  const v=wiG(dog.x,dog.y);
+  if((v===1||v===2)&&[[9,0],[-9,0],[0,9],[0,-9]].every(([ox,oy])=>wiG(dog.x+ox,dog.y+oy)!==3))WI.safe={x:dog.x,y:dog.y};
+  /* the ringing stops under her: she drops through the sky and wakes on the last firm ground */
+  if(v===3&&!wiLit(dog.x,dog.y)){const s=WI.safe||{x:300,y:1310};dog.fall={t:0,rx:s.x,ry:s.y,plat:null};dog.vx=dog.vy=0;dog.atk=null;sfx('fall');return}
+  if(!WI.hintSeen&&Math.hypot(dog.x-300,dog.y-1296)<30){WI.hintSeen=true;startScene(WI_HINT);return}
+  const m=wiMist(dog.x,dog.y);if(m){wiChoose(m);return}
+  if(!WI.starsDone){let on=-1;WI_ST.forEach((s,i)=>{if(Math.hypot(dog.x-s[0],(dog.y-s[1])*1.3)<9)on=i});if(on!==WI.onSt){WI.onSt=on;if(on>=0)wiStep(on)}}
+  if(WI.starsDone&&!WI.endSeen&&dog.y<70){WI.endSeen=true;startScene(WI_END)}};
+/* ---- drawing ---- */
+function isleShimmer(g,T,mask,k){if(MM_SHIM.width!==VW||MM_SHIM.height!==VH){MM_SHIM.width=VW;MM_SHIM.height=VH}
+  const sg=MM_SHIM.getContext('2d');sg.globalCompositeOperation='source-over';sg.clearRect(0,0,VW,VH);sg.drawImage(mask,Math.round(camX),Math.round(camY),VW,VH,0,0,VW,VH);
+  sg.globalCompositeOperation='source-in';sg.fillStyle=`rgba(90,140,255,${(0.16+0.05*Math.sin(T*1.3))*k})`;sg.fillRect(0,0,VW,VH);
+  sg.globalCompositeOperation='source-atop';const per=260,off=((T*38+camX+camY)%per+per)%per;
+  for(let c=-per+off-camX%2;c<VW+VH+per;c+=per)for(const[w,al]of[[22,0.08],[10,0.14],[3,0.22]]){sg.fillStyle=`rgba(210,240,255,${al*k})`;sg.beginPath();sg.moveTo(c-w,0);sg.lineTo(c+w,0);sg.lineTo(c+w-VH,VH);sg.lineTo(c-w-VH,VH);sg.closePath();sg.fill()}
+  g.drawImage(MM_SHIM,0,0)}
+const wiLine=(g,x0,y0,x1,y1)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))|0;for(let i=0;i<=n;i++){const f=n?i/n:0;g.fillRect(Math.round(x0+(x1-x0)*f),Math.round(y0+(y1-y0)*f),1,1)}};
+const wiStar=(g,X,Y,a,big)=>{g.fillStyle=`rgba(255,255,255,${a})`;g.fillRect(X,Y,1,1);g.fillStyle=`rgba(190,225,255,${a*0.7})`;g.fillRect(X-1,Y,3,1);g.fillRect(X,Y-1,1,3);
+  if(big){g.fillStyle=`rgba(190,225,255,${a*0.3})`;g.fillRect(X-2,Y,5,1);g.fillRect(X,Y-2,1,5)}};
+WI.back=(g,T)=>{MM.back(g,T);
+  /* lit patches of the singing walkway: its true crystal shows through the faint haze painted on the ground */
+  if(WI.lights.length){if(WI_TMP.width!==VW||WI_TMP.height!==VH){WI_TMP.width=VW;WI_TMP.height=VH}
+    const c=WI_TMP.getContext('2d');c.globalCompositeOperation='source-over';c.clearRect(0,0,VW,VH);c.fillStyle='#fff';
+    for(const l of WI.lights){c.globalAlpha=l.t<1.3?(Math.floor(l.t*7)%2?0.3:1):Math.min(1,(l.T-l.t)*5);const cx=Math.round(l.x-camX),cy=Math.round(l.y-camY);
+      for(let dy=-58;dy<=58;dy++){const w=Math.floor(Math.sqrt(Math.max(0,WI_LR*WI_LR-(dy*1.15)**2)));if(w>0)c.fillRect(cx-w,cy+dy,w*2,1)}}
+    c.globalAlpha=1;c.globalCompositeOperation='source-in';c.drawImage(WI_GLIT,Math.round(camX),Math.round(camY),VW,VH,0,0,VW,VH);g.drawImage(WI_TMP,0,0)}
+  /* the constellation hangs in the sky north of the star island: each stone lights its star, and once all are lit the lines draw
+     the dads' house with its window glowing; the bridge runs up through the window */
+  {const sp=i=>[Math.round(WI_STC[0]+(WI_ST[i][0]-WI_STC[0])*0.85-camX),Math.round(80+(WI_ST[i][1]-WI_STC[1])*0.72-camY)];
+   if(sp(2)[1]<VH+40)for(let pass=0;pass<2;pass++){g.globalCompositeOperation='lighter';const a=WI.rise===null?0:WI.rise;
+    if(a>0){g.fillStyle=`rgba(190,225,255,${0.8*a})`;for(const[i,j]of[[0,1],[1,2],[2,3],[3,4],[4,0]]){const p=sp(i),q=sp(j);wiLine(g,p[0],p[1],q[0],q[1])}}
+    for(let i=0;i<5;i++){const[px,py]=sp(i),on=WI.starsDone||i<WI.sn;wiStar(g,px,py,on?0.8+0.2*Math.sin(T*3+i):0.22,on)}
+    const[wx,wy]=sp(5),wa=WI.starsDone||WI.sn>5?Math.max(a,0.3):0;
+    if(wa>0){const r=g.createRadialGradient(wx,wy,0,wx,wy,22);r.addColorStop(0,`rgba(255,200,120,${0.5*wa})`);r.addColorStop(1,'rgba(255,200,120,0)');g.fillStyle=r;g.fillRect(wx-22,wy-22,44,44);
+      g.fillStyle=`rgba(255,226,160,${0.9*wa})`;g.fillRect(wx-4,wy-3,9,7);g.fillStyle=`rgba(255,246,210,${wa})`;g.fillRect(wx-4,wy,9,1);g.fillRect(wx,wy-3,1,7)}
+    else wiStar(g,wx,wy,0.22,false);
+    g.globalCompositeOperation='source-over'}}
+  /* the bridge grows up out of the star island */
+  if(WI.bt!==null&&WI.bt<1){const top=Math.max(0,Math.round(176-176*WI.bt));if(176-top>0)g.drawImage(WI_BRC,0,top,WI_W,180-top,-Math.round(camX),top-Math.round(camY),WI_W,180-top)}};
+WI.post=(g,T,DX,DY)=>{g.globalCompositeOperation='multiply';g.fillStyle='rgb(118,128,180)';g.fillRect(0,0,VW,VH);
+  g.globalCompositeOperation='lighter';
+  const X=DX,Y=DY-8,gl=g.createRadialGradient(X,Y,0,X,Y,46);gl.addColorStop(0,'rgba(235,245,255,0.2)');gl.addColorStop(1,'rgba(235,245,255,0)');g.fillStyle=gl;g.fillRect(X-46,Y-46,92,92);
+  isleShimmer(g,T,WI.ground===WI_GB?WI_CMB:WI_CM,1);
+  isleShimmer(g,T*1.6,WI_GM,0.45);   /* the singing walkway's faint hum */
+  for(const q of WI_GLINT){const X=Math.round(q.x-camX),Y=Math.round(q.y-camY);if(X<-3||Y<-3||X>VW+3||Y>VH+3)continue;const a=Math.pow(Math.max(0,Math.sin(T*q.s+q.p)),12);if(a<0.05)continue;
+    g.fillStyle=`rgba(255,255,255,${a})`;g.fillRect(X,Y,1,1);g.fillStyle=`rgba(200,235,255,${a*0.6})`;g.fillRect(X-2,Y,5,1);g.fillRect(X,Y-2,1,5)}
+  const BC=['230,245,255','150,220,255','190,170,255'];for(const f of WI_BLOOM){const X=Math.round(f.x-camX),Y=Math.round(f.y-camY);if(X<-3||Y<-3||X>VW+3||Y>VH+3)continue;
+    const a=0.35+0.3*Math.sin(T*1.6+f.p);g.fillStyle=`rgba(${BC[f.c]},${a})`;g.fillRect(X-1,Y,3,1);g.fillRect(X,Y-1,1,3);g.fillStyle=`rgba(${BC[f.c]},${a*0.25})`;g.fillRect(X-2,Y-2,5,5)}
+  /* lit crystal glows, and sparks rise off it */
+  for(const l of WI.lights){const f=Math.min(1,l.t/1.3,(l.T-l.t)*5),cx=l.x-camX,cy=l.y-camY;if(cx<-80||cx>VW+80||cy<-80||cy>VH+80)continue;
+    const r=g.createRadialGradient(cx,cy,0,cx,cy,WI_LR);r.addColorStop(0,`rgba(140,200,255,${0.16*f})`);r.addColorStop(1,'rgba(140,200,255,0)');g.fillStyle=r;g.fillRect(cx-WI_LR,cy-WI_LR,WI_LR*2,WI_LR*2);
+    for(let k=0;k<10;k++){const a=hash(k,l.T*7|0)*TAU,rr2=hash(k+5,9)*WI_LR*0.8,ph=(T*0.7+hash(k,3))%1,sx=Math.round(cx+Math.cos(a)*rr2),sy=Math.round(cy+Math.sin(a)*rr2*0.8-ph*14);
+      if(wiG(sx+camX,sy+camY+ph*14)!==3)continue;g.fillStyle=`rgba(220,240,255,${(1-ph)*0.8*f})`;g.fillRect(sx,sy,1,1)}}
+  /* home's scent drifts from the thing from home down the right way: faint, and strong for a while after a bark */
+  {const s=wiStage(),d=WI_SEQ[s],P=[[300,694],...WI_TRAIL[d]];if(!(WI.mazeDone&&d==='n')){let L=0;const segs=[];for(let i=0;i<P.length-1;i++){const l=Math.hypot(P[i+1][0]-P[i][0],P[i+1][1]-P[i][1]);segs.push(l);L+=l}
+    const str=0.22+Math.min(1,WI.sniff/2)*0.7;for(let k=0;k<22;k++){let u=(T*26+k*L/22)%L,i=0;while(i<segs.length-1&&u>segs[i]){u-=segs[i];i++}const f=u/segs[i];
+      const sx=Math.round(P[i][0]+(P[i+1][0]-P[i][0])*f+Math.sin(T*2+k)*4-camX),sy=Math.round(P[i][1]+(P[i+1][1]-P[i][1])*f-6+Math.cos(T*1.7+k*2)*3-camY);
+      if(sx<-4||sy<-4||sx>VW+4||sy>VH+4)continue;const a=str*(0.6+0.4*Math.sin(T*3+k));g.fillStyle=`rgba(255,196,150,${a})`;g.fillRect(sx,sy,1,1);
+      if(WI.sniff>0){g.fillStyle=`rgba(255,180,140,${a*0.4})`;g.fillRect(sx-1,sy,3,1);g.fillRect(sx,sy-1,1,3)}}}}
+  /* the lanterns' light */
+  WI_LANT.forEach(([x,y],i)=>{if(wiStage()<=i)return;const cx=x-camX,cy=y-13-camY;if(cx<-30||cx>VW+30||cy<-30||cy>VH+30)return;const r=g.createRadialGradient(cx,cy,0,cx,cy,18);
+    r.addColorStop(0,`rgba(150,220,255,${0.4+0.1*Math.sin(T*3+i)})`);r.addColorStop(1,'rgba(150,220,255,0)');g.fillStyle=r;g.fillRect(cx-18,cy-18,36,36)});
+  /* mist where the looping island's ways run off into nothing */
+  const mist=(mx,my,sx,sy,a)=>{if(a<=0.01)return;const cx=mx-camX,cy=my-camY;if(cx<-sx-60||cx>VW+sx+60||cy<-sy-60||cy>VH+sy+60)return;
+    for(let k=0;k<9;k++){const px=cx+Math.sin(T*0.3+k*1.7)*sx,py=cy+Math.cos(T*0.23+k*2.3)*sy,R=30+hash(k,7)*26;const r=g.createRadialGradient(px,py,0,px,py,R);
+      r.addColorStop(0,`rgba(190,205,255,${0.16*a})`);r.addColorStop(1,'rgba(190,205,255,0)');g.fillStyle=r;g.fillRect(px-R,py-R,R*2,R*2)}};
+  mist(36,684,40,24,1);mist(564,684,40,24,1);mist(302,430,60,26,1-WI.clear);mist(300,40,90,24,1);
+  /* the star stones and the pool that shows their constellation */
+  const lit=i=>WI.starsDone||i<WI.sn,dot=i=>[WI_POOL.x+(WI_ST[i][0]-WI_STC[0])*0.3-camX,WI_POOL.y+(WI_ST[i][1]-WI_STC[1])*0.2-camY];
+  if(Math.abs(WI_STC[1]-camY-VH/2)<VH+80){
+    WI_ST.forEach(([x,y],i)=>{const cx=x-camX,cy=y-camY,on=lit(i);const r=g.createRadialGradient(cx,cy,0,cx,cy,on?20:10);
+      r.addColorStop(0,on?(i===5?'rgba(255,210,140,0.5)':'rgba(170,215,255,0.5)'):`rgba(150,170,255,${0.08+0.05*Math.sin(T*2+i)})`);r.addColorStop(1,'rgba(150,170,255,0)');g.fillStyle=r;g.fillRect(cx-20,cy-20,40,40);
+      if(on){g.fillStyle=i===5?'rgba(255,220,170,0.9)':'rgba(220,240,255,0.9)';g.fillRect(Math.round(cx)-2,Math.round(cy)-1,5,1);g.fillRect(Math.round(cx),Math.round(cy)-3,1,5)}});
+    g.fillStyle=`rgba(170,215,255,${0.45+0.15*Math.sin(T*2)})`;
+    for(let i=0;i<4;i++)if(lit(i+1))wiLine(g,WI_ST[i][0]-camX,WI_ST[i][1]-camY,WI_ST[i+1][0]-camX,WI_ST[i+1][1]-camY);
+    if(WI.starsDone)wiLine(g,WI_ST[4][0]-camX,WI_ST[4][1]-camY,WI_ST[0][0]-camX,WI_ST[0][1]-camY);
+    g.fillStyle='rgba(170,215,255,0.5)';for(let i=0;i<4;i++)if(lit(i+1)){const a=dot(i),b=dot(i+1);wiLine(g,a[0],a[1],b[0],b[1])}
+    if(WI.starsDone){const a=dot(4),b=dot(0);wiLine(g,a[0],a[1],b[0],b[1])}
+    WI_ST.forEach((s,i)=>{const[px,py]=dot(i),nxt=!WI.starsDone&&i===WI.sn;wiStar(g,Math.round(px),Math.round(py),lit(i)?1:nxt?0.4+0.6*Math.max(0,Math.sin(T*5)):0.3,nxt||lit(i))});
+    if(WI.fizz>0){g.fillStyle=`rgba(200,120,255,${WI.fizz*0.4})`;for(const[x,y]of WI_ST)g.fillRect(Math.round(x-camX)-4,Math.round(y-camY)-1,9,2)}}
+  g.globalCompositeOperation='source-over';
+  for(const e of enemies)if(e.glow)e.glow(g,T)};
+WI.ambient=()=>{};
+/* the Astral Islands' north-west track runs on up into the Wandering Isles */
+MM.exits.push({test:d=>d.y<=18&&Math.abs(d.x-244)<26,to:'wander',at:[300,WI_H-16],face:'up',push:[0,-1]});
+
 /* Sundown Ridge's west end now leads on into the meadows */
 RG.exits.push({test:d=>d.x<=36&&Math.abs(d.y-rgPY(d.x))<30,to:'meadows',at:[MM_W-24,MM_PY],face:'left',push:null});
 WORLD_W=768;WORLD_H=560;
@@ -5901,7 +6195,10 @@ const DBG_CATS=[
     {label:'Astral Islands',act:warp('meadows',[MM_W-24,MM_PY],'left')},
     {label:'Farmstead pond',act:warp('meadows',[512,420],'up')},
     {label:'Moon Crow',act:warp('meadows',[520,970],'left')},
-    {label:'Boxing Bobcat',act:warp('meadows',[826,1024],'left')}]}];
+    {label:'Boxing Bobcat',act:warp('meadows',[826,1024],'left')},
+    {label:'Wandering Isles',act:warp('wander',[300,WI_H-16],'up')},
+    {label:'Loop island',act:warp('wander',[300,758],'up')},
+    {label:'Star stones',act:()=>{WI.mazeDone=true;warp('wander',[300,360],'up')()}}]}];
 /* room layout: each group gets a heading and rows of up to four pads */
 const PADS=[],DBG_HEAD=[];
 {let y=DR.y0+24;for(const c of DBG_CATS){const rows=Math.ceil(c.pads.length/4);DBG_HEAD.push({name:c.name,col:c.col,y,h:rows*32+16});
@@ -6069,7 +6366,7 @@ const MUSIC={
   sundown:{src:'music/sundown.mp3',vol:0.32,loopStart:null,loopEnd:null}, /* fades in from the sunset on Sundown Ridge */
   journey:{src:'music/journey.mp3',vol:0.3,loopStart:null,loopEnd:null}   /* from the moment the Wild Spirit scatters into birds */
 };
-const MAP_MUSIC={forest:'meadow',river:'meadow',cliff:'meadow',bluffs:'meadow',crag:'meadow',oak:'meadow',wild:'meadow',ridge:'meadow',meadows:'journey',
+const MAP_MUSIC={forest:'meadow',river:'meadow',cliff:'meadow',bluffs:'meadow',crag:'meadow',oak:'meadow',wild:'meadow',ridge:'meadow',meadows:'journey',wander:'journey',
   cave:'cave',cave2:'cave',climb:'cave',frost:'winter',hearth:'winter',ice:'winter',den:'winter',rivers:'winter',outcrop:'winter',arena:'winter'};
 function musicTargets(){const w={};if(title){w.meadow=0.7;return w}if(!M)return w;
   if(M===RG&&RG.journey){w.journey=1;return w}
@@ -6092,7 +6389,7 @@ function musicUpdate(dt){if(!SND.ctx)return;const W=musicTargets();
     if(want<=0&&st.v<0.004){try{st.src.stop()}catch(e){}st.src.disconnect();st.gain.disconnect();st.src=null}}}
 /* ==================== autosave ==================== */
 const SAVE_KEY='porridge-adventures-save-v1';
-const SAVE_SKIP=new Set(['lock','memory','focusOn','noLeaves','dynamic','cave','spl','edgeFall']);
+const SAVE_SKIP=new Set(['lock','memory','focusOn','noLeaves','dynamic','cave','spl','edgeFall','look']);
 function hasSave(){try{return!!localStorage.getItem(SAVE_KEY)}catch(e){return false}}
 function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
 function saveGame(){if(!M||M.id==='debug'||title)return;

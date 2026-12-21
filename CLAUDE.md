@@ -39,7 +39,7 @@ Porridge waking on her dog bed in the living room with her two dads.
 - Map ids: forest (start, "Whispering Wood"), river, cave (Gigi's Hollow), cave2, climb, cliff (Greg,
   Waterfall Ledge), bluffs, crag, oak (Lone Oak, Bryn the owl), frost, hearth, ice (Icefloe River), den
   (Keem's Treehouse), rivers (Snapjaw Shallows), outcrop (The Lookout), arena (Frozen Hollow, Loki boss),
-  wild (Wild Cliffs, double-jump climb), ridge (Sundown Ridge, sunset into memory), meadows (Astral Islands; the id stays `meadows` so saves keep working), debug.
+  wild (Wild Cliffs, double-jump climb), ridge (Sundown Ridge, sunset into memory), meadows (Astral Islands; the id stays `meadows` so saves keep working), wander (The Wandering Isles), debug.
 - Scenes / dialogue: `startScene([...steps])`. A step can have `say`, `who` (speaker; omit for Porridge),
   `f` (function to run), `w` (wait seconds), `lock` (can't be skipped).
 - Sound effects: `sfx('name')` - a synthesizer switch statement (`case 'bark'` etc.).
@@ -85,12 +85,28 @@ Porridge waking on her dog bed in the living room with her two dads.
   and burrowing to pop up under her. The burning straw has flickering flames, glowing embers (`this.embers`) and small fires where it lands (`this.fires`),
   all drawn in his `glow()`. Beating him sets `MM.arenaDone` (saved), shatters the gates and drops treats.
 
+- The Wandering Isles (`WI`, map id `wander`): north of the Astral Islands (the north-west island's track runs off the top, `MM.exits`). Grid `wiG`:
+  0 sky, 1 grass, 2 crystal, 3 ghost crystal, 4 hidden bridge, 7 star pool. Three puzzles, south to north:
+  - Singing walkway (`WI_GP`): faint ghost crystal that is a pit until lit. A bark near it (`WI.onBark`; the engine calls `M.onBark()` on every bark)
+    lights a patch (`WI.lights`, radius `WI_LR`, `WI_LIT` seconds, blinking at the end); the lit look is `WI_GLIT`, shown through the faint ground in `WI.back`.
+    If the light runs out under her she falls and wakes at `WI.safe`. First visit shows a hint scene (`WI_HINT`).
+  - Loop island: each way off it (west, east, north) ends in mist (`wiMist`). The right way at each step is marked by something from home
+    (`WI_SEQ` / `WI_HOME`: sock, tennis ball, rubber duck, leash), the wrong ways by wild lures (`WI_LURE`: a rabbit that bounds off, a feather,
+    mushrooms, a pinecone); all drawn by `class WiSlot`. A right turn lights a lantern (`WI_LANT`) and brings her back to the start a step on;
+    a wrong one sends her back to step 0 (`wiChoose`). The last step is north, which clears the mist (`WI.mazeDone`, saved).
+    Home's scent drifts down the right way, strongly for a few seconds after a bark (`WI.sniff`). The Wild Spirit speaks unseen (`who:'wsvoice'`)
+    after the first and third loops (`WI_LOOP1`, `WI_LOOP3`).
+  - Star stones (`WI_ST`): six stones round a star pool that shows their constellation, the next star twinkling. Stepping on them in order
+    (`wiStep`) draws the dads' house in the sky north of the island with its window lit (`WI_STARS` scene; the camera looks up via `WI.look`),
+    then a crystal bridge grows north through the window (`WI.starsDone`, saved; ground `WI_GA` without it, `WI_GB` with it). The bridge ends in mist for now (`WI_END`).
+
 ## Still to build
-- The rest of the Astral Islands: more of the north (the north-west island's track at the top is the way on) and the way to the final fight.
-  The Astral Islands lead up to the Meadows of Memory, where Bryn says Porridge must face the Wild Spirit (keep Bryn's line saying "Meadows of Memory").
+- The way on from the Wandering Isles' bridge (it ends in mist at the top of the map) to the final fight.
+  The Astral Islands and the Wandering Isles lead up to the Meadows of Memory, where Bryn says Porridge must face the Wild Spirit (keep Bryn's line saying "Meadows of Memory").
 - Wild Spirit final boss: huge sprite filling much of the screen, platforms around it; Porridge can only
   hurt the head while powered up by random beef-liver pickups. Before the fight, the forest friends (Bryn,
   Gigi, Greg, Keem, Loki) rally behind her.
+- The Wandering Isles' dialogue is placeholder (`WI_HINT`, `WI_LOOP1`, `WI_LOOP3`, `WI_STARS`, `WI_END`).
 - Ending: Porridge wakes on her dog bed in the living room with her two dads.
 - Optional upgrades: charged bark, stronger swipe.
 - Before sharing: set DEBUG to false, then make a minified version.
