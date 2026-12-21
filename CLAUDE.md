@@ -37,7 +37,7 @@ Porridge waking on her dog bed in the living room with her two dads.
 - Map ids: forest (start, "Whispering Wood"), river, cave (Gigi's Hollow), cave2, climb, cliff (Greg,
   Waterfall Ledge), bluffs, crag, oak (Lone Oak, Bryn the owl), frost, hearth, ice (Icefloe River), den
   (Keem's Treehouse), rivers (Snapjaw Shallows), outcrop (The Lookout), arena (Frozen Hollow, Loki boss),
-  wild (Wild Cliffs, double-jump climb), ridge (Sundown Ridge, sunset into memory), debug.
+  wild (Wild Cliffs, double-jump climb), ridge (Sundown Ridge, sunset into memory), meadows (Meadows of Memory), debug.
 - Scenes / dialogue: `startScene([...steps])`. A step can have `say`, `who` (speaker; omit for Porridge),
   `f` (function to run), `w` (wait seconds), `lock` (can't be skipped).
 - Sound effects: `sfx('name')` - a synthesizer switch statement (`case 'bark'` etc.).
@@ -48,15 +48,20 @@ Porridge waking on her dog bed in the living room with her two dads.
 - Loki boss: `class LokiBoss`, `arMemory()` (the dads' memory scene), `arWin()` and `brynScene()`.
 - Sundown Ridge: `rgK()` is progress west (0 day .. 1 end). Phases: sunset (`K_SET`), dissolve,
   aurora + crystal bridge (`RG_XB`..`RG_XE`), memories in the sky (`MEM_ART`, `rgMemories`), then the
-  illusion ends into a natural night (`K_RET`). The west end is blocked until the Meadows of Memory exists.
+  illusion ends into a natural night (`K_RET`). The west end leads to the Meadows of Memory. Near each end of the bridge
+  the clifftop narrows smoothly to the bridge's width (`rgTap`, `RG_TAPER`, `rgLandS`; the untapered rim is `rgRim0`).
 - Wild Spirit, first appearance: just past the west end of the crystal bridge, at night, he materializes close behind the cliff edge near Porridge (`WS_X`, `WS_GY`)
   (`rgSpirit`; his look, a spined wolf-beast face on, no mouth, a dark jawline, a wreath of leaves around his neck, fading below the waist, is
   `spirit` inside `wsPaint`; breathing idle) and speaks (`RG_SPIRIT_TALK`, `rgSpiritScene`). `RG.spiritMet`
   is saved; at the end of the scene he scatters into a flock of birds (`wsBurst`, `WS_BIRDS`) and the "Journey" track
   starts (`RG.journey`, saved; `music/journey.mp3`). His speech box sits beside him (`WS.sky` in `drawDialogue`).
 
+- Meadows of Memory (`MM`): islands of meadow with farmhouses (`makeFarmhouse`, `MM_HOUSES`) joined by crystal floors
+  over a night sky (`MMI` islands, `MMP` paths, `mmG` 0 sky / 1 grass / 2 crystal). Night tint and window light are in `MM.post`.
+  Music: Journey. Enemy: `class MoonCrow` (sunglasses; looks up, gathers moonlight, aims, fires a beam; 3 hp; one at `MM_CROW`).
+
 ## Still to build
-- The Meadows of Memory: the final area at night, reached from the west end of Sundown Ridge.
+- The rest of the Meadows of Memory: more of the area, and the way on west to the final fight.
 - Wild Spirit final boss: huge sprite filling much of the screen, platforms around it; Porridge can only
   hurt the head while powered up by random beef-liver pickups. Before the fight, the forest friends (Bryn,
   Gigi, Greg, Keem, Loki) rally behind her.

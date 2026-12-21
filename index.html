@@ -1906,6 +1906,10 @@ function sfx(n,arg,vol=1){
     case 'stash':[784,988,1175,1568].forEach((f,i)=>tn('square',f,f,0.09,0.03,t+i*0.07));tn('triangle',2093,2093,0.3,0.03,t+0.3);break;
     case 'alert':tn('square',988,988,0.05,0.035);tn('square',1480,1480,0.14,0.035,t+0.06);break;
     case 'flock':nz(1.2,0.05,'bandpass',500,0.7,t,2200);for(let i=0;i<30;i++)nz(0.045,0.028,'bandpass',mr(800,1700),1.2,t+Math.random()*1.3);break;
+    case 'caw':tn('sawtooth',620,420,0.16,0.035);tn('sawtooth',560,380,0.18,0.03,t+0.2);nz(0.3,0.02,'bandpass',1200,2,t);break;
+    case 'moonglint':[1568,2093,2637,3136].forEach((f,i)=>tn('sine',f,f,0.5,0.018,t+i*0.09));break;
+    case 'mcharge':tn('sine',300,1800,0.8,0.035);tn('triangle',600,2400,0.8,0.015);nz(0.8,0.02,'bandpass',800,2,t,4000);break;
+    case 'laser':tn('sawtooth',2200,180,0.4,0.05);tn('square',1400,90,0.35,0.03);nz(0.3,0.05,'highpass',3000,0.8);break;
     case 'flutter':for(let i=0;i<7;i++)nz(0.04,0.025,'bandpass',mr(900,1500),1.2,t+i*0.055);break;
     case 'chitter':for(let i=0;i<4;i++)tn('square',mr(1100,1500),mr(700,900),0.04,0.02,t+i*0.06);break;
     case 'spit':nz(0.1,0.07,'bandpass',2600,2,t,800);tn('square',520,180,0.06,0.02);break;
@@ -3893,10 +3897,15 @@ for(let i=0;i<600&&spots.length<44;i++){const x=rr(20,WD_W-20),y=rr(60,WD_H-10),
 WORLD_W=RG_W;WORLD_H=RG_H;
 const RG=newMap('ridge');MAPS.ridge=RG;useMap(RG);RG.name='Sundown Ridge';RG.noLeaves=true;
 const RG_E=RG_W-40,RG_WEND=60;
-const rgRim=x=>300+12*Math.sin(x/90)+6*Math.sin(x/27+1)+(vnoise(x,3,14)-0.5)*8;
-const rgSouth=x=>rgRim(x)+76+4*Math.sin(x/33);
+const rgRim0=x=>300+12*Math.sin(x/90)+6*Math.sin(x/27+1)+(vnoise(x,3,14)-0.5)*8;
+const rgPY=x=>Math.round(rgRim0(x)+40+3*Math.sin(x/53));
+/* near each end of the crystal bridge the clifftop narrows, in a smooth curve on both sides, down to the bridge's width */
+const RG_TAPER=110;
+const rgTap=x=>{const d=x>=RG_XB?x-RG_XB:x<=RG_XE?RG_XE-x:0;if(d>=RG_TAPER)return 1;const t=d/RG_TAPER;return t*t*(3-2*t)};
+const rgRim=x=>{const s=rgTap(x),r=rgRim0(x);return s>=1?r:r+(1-s)*Math.max(0,rgPY(x)-23-r)};
+const rgLandS=x=>{const s=rgTap(x);if(s>=1)return 1e9;const b=rgPY(x)+23;return b+Math.pow(s,1.6)*(RG_H+60-b)};   /* the land's south edge where it narrows */
+const rgSouth=x=>Math.min(rgRim0(x)+76+4*Math.sin(x/33),rgLandS(x)-6);
 const rgG=(x,y)=>x>=0&&x<RG_W&&y>(crysAt(x,y)?rgN(x):rgRim(x))&&y<RG_H;
-const rgPY=x=>Math.round(rgRim(x)+40+3*Math.sin(x/53));
 const RGP=[[]];for(let x=RG_W+14;x>=-14;x-=48)RGP[0].push([x,rgPY(x)]);
 RG.paths=RGP;
 /* progress west: 0 = full day at the east end .. 1 = deep in memory at the west end */
@@ -4124,11 +4133,11 @@ RG.post=(g,T,DX,DY)=>{RG.dxy=[DX,DY];const k=rgK();if(k<=0.02)return;const c=rgT
     for(const f of RGFF){const fx=Math.round(f.x+Math.sin(T*f.s+f.p)*10-camX),fy=Math.round(f.y+Math.cos(T*f.s*0.7+f.p)*6-camY),a=na*(0.5+0.5*Math.sin(T*3+f.p));if(fx<-4||fx>VW+4)continue;
       const cc=f.p<2?'200,255,230':f.p<4?'210,220,255':'255,230,250';g.fillStyle=`rgba(${cc},${a})`;g.fillRect(fx,fy,1,1);g.fillStyle=`rgba(${cc},${a*0.3})`;g.fillRect(fx-1,fy,3,1);g.fillRect(fx,fy-1,1,3)}
     g.globalCompositeOperation='source-over'}
-  /* the far west end fades into a silver night mist (the way on to the Meadows of Memory isn't built yet) */
+  /* the far west end fades into a silver night mist, through which the way leads on to the Meadows of Memory */
   const ex=Math.round(RG_WEND+90-camX);if(ex>-10){const gl=g.createLinearGradient(ex,0,ex-120,0);gl.addColorStop(0,'rgba(170,186,230,0)');gl.addColorStop(1,'rgba(170,186,230,0.75)');g.fillStyle=gl;g.fillRect(0,0,Math.min(VW,ex+1),VH)}};
 const RGFF=Array.from({length:80},(_,i)=>({x:RG_WEND+hash(i,7)*(rgXk(0.48)-RG_WEND),y:rgRim(0)+10+hash(i,8)*76,s:0.5+hash(i,9),p:hash(i,10)*6}));
 /* the clifftop: rim, path, and a hedge of bushes, rocks and trees along the south, until the ground turns to crystal */
-{const nat=x=>x>RG_XB+14||x<RG_XE-14&&x>RG_WEND;
+{const nat=x=>x>RG_XB+RG_TAPER||x<RG_XE-RG_TAPER&&x>RG_WEND;
  for(let x=RG_WEND-60;x<RG_W+20;x+=rr(16,26)){if(!nat(x))continue;const y=rgSouth(x)+rr(6,16);const r=ri(8,11);const art=makeBush(r,rnd()<0.3);const b={x:Math.round(x),y:Math.round(y),r,...art};bushes.push(b);colliders.push({x:b.x,y:b.y-3,r:r-1})}
  for(let x=10;x<RG_W;x+=rr(46,90)){if(nat(x))addTree(x+rr(-10,10),RG_H+rr(14,24),true)}
  for(let i=0,n=0;i<400&&n<22;i++){const x=rr(RG_WEND,RG_W-60),y=rr(rgRim(x)+14,rgSouth(x)-12);if(!nat(x)||pathDist(x,y,RGP)<16||hitsCollider(x,y,14))continue;const r=ri(4,7);const art=makeRock(r);const k2={x:Math.round(x),y:Math.round(y),r,...art};rocks.push(k2);colliders.push({x:k2.x,y:k2.y-2,r});n++}}
@@ -4150,11 +4159,12 @@ const RGFF=Array.from({length:80},(_,i)=>({x:RG_WEND+hash(i,7)*(rgXk(0.48)-RG_WE
     const pd=pathDist(x,y,RGP)+(vnoise(x,y,9)-0.5)*7;if(pd<8.5)c=DIRT[clamp(Math.floor(vnoise(x+50,y,5)*2.2+(hash(x+7,y)-0.5)*1.3+(pd<5?0.8:0)),0,3)];else if(pd<10.5&&hash(x,y+3)<0.5)c=[80,86,46];
     const e=y-r;if(e<1.5)c=[38,40,30];else if(e<3)c=[150,186,96];else if(e<5)c=[118,160,78];
     /* where the cliff simply stops: a dark broken edge, with the bridge carrying on from the path */
-    if(x-bx<3&&x>=bx&&(y<rgN(bx)-1||y>rgS(bx)+1))c=x-bx<1.5?[30,34,26]:[120,160,80];
-    if(be-x<3&&x<=be&&(y<rgN(be)-1||y>rgS(be)+1))c=be-x<1.5?[30,34,26]:[120,160,80];
+    /* where the land narrows toward the bridge, its south edge drops away in a short rock face */
+    const ls=rgLandS(x);if(y>ls-1.5){const f=y-ls,fh=3+7*rgTap(x);if(f>fh){D[i+3]=0;continue}
+      if(f<0.5)c=[30,34,26];else{const n2=hash(x,y*3)*14,k3=f/fh;c=[Math.round(78-k3*36+n2),Math.round(70-k3*32+n2),Math.round(74-k3*28+n2)];if(f>fh-1)c=[24,22,30];if(((x+Math.floor(y/3))%7)===0)c=c.map(v=>v-14)}}
     D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=255}
   gc.putImageData(img,0,0);
-  const P=(x,y,c)=>{gc.fillStyle=c;gc.fillRect(x,y,1,1)},open=(x,y)=>y>rgRim(x)+6&&pathDist(x,y,RGP)>11&&(x>rgBridgeX(y)+3||x<rgBridgeE(y)-3);
+  const P=(x,y,c)=>{gc.fillStyle=c;gc.fillRect(x,y,1,1)},open=(x,y)=>y>rgRim(x)+6&&y<rgLandS(x)-4&&pathDist(x,y,RGP)>11&&(x>rgBridgeX(y)+3||x<rgBridgeE(y)-3);
   for(let i=0;i<5000;i++){const x=ri(0,RG_W),y=ri(150,RG_H);if(!open(x,y))continue;P(x,y+1,'#264a24');P(x+2,y+1,'#264a24');P(x+1,y,'#6aa452');P(x+1,y+1,'#4e8a40')}
   const fl=['#f4f0e8','#f2d24a','#b58ad8','#ec86a4','#9ec8f0'];for(let i=0;i<700;i++){const x=ri(0,RG_W),y=ri(150,RG_H);if(!open(x,y))continue;P(x,y,fl[ri(0,4)]);P(x,y+1,'#2f6a2a')}
   for(let x=0;x<RG_W;x+=ri(3,9)){if(rgCrys(x)>0.05)continue;const y=Math.round(rgRim(x));const h=ri(1,3);for(let k=0;k<h;k++)P(x,y-k,k?'#62a84e':'#3a6a30')}
@@ -4308,6 +4318,185 @@ function wsExcl(g,dt){if(!WS.excl)return;WS.excl+=dt;const X=Math.round(dog.x-ca
   if(!RG.spiritMet&&!WS.on&&!intro.on&&!trans&&!dog.borji&&dog.x<RG_XE-56)rgSpiritScene()}}
 /* the birds and the "!" draw last, over the world and the night tint */
 {const post=RG.post;let last=performance.now();RG.post=(g,T,DX,DY)=>{post(g,T,DX,DY);const n=performance.now(),dt=Math.min(0.05,(n-last)/1000);last=n;wsBirds(g,dt);wsExcl(g,dt)}}
+/* ==================== The Meadows of Memory: islands of meadow and old farmhouses joined by crystal floors, floating in the night sky ==================== */
+/* ---- the Moon Crow: a crow in huge sunglasses. It looks up, catches moonlight in its lenses, charges, then fires it at Porridge in a straight beam ---- */
+const MCROW_SEE=150,MCROW_LEN=420;
+class MoonCrow{
+  constructor(x,y){Object.assign(this,{hx:x,hy:y,r:9});this.reset()}
+  reset(){Object.assign(this,{x:this.hx,y:this.hy,z:0,hp:3,maxHp:3,dead:false,deathT:0,flip:dog.x<this.hx,state:'idle',t:mr(0.6,1.4),a:Math.random()*10,flash:0,ch:0,moon:0,aim:[1,0],beam:null,hop:null,look:0})}
+  get high(){return this.z>12}
+  update(dt){this.a+=dt;this.flash=Math.max(0,this.flash-dt);if(this.beam){this.beam.t+=dt;if(this.beam.t>0.5)this.beam=null}
+    if(this.dead){this.deathT+=dt;return}if(intro.on||trans)return;
+    const dx=dog.x-this.x,dy=dog.y-6-this.y,dd=Math.hypot(dx,dy),see=!dog.dead&&!dog.fall&&dd<MCROW_SEE;
+    if(this.hop){const h=this.hop;h.t+=dt;const k=Math.min(1,h.t/h.dur),nx=h.x0+(h.x1-h.x0)*k,ny=h.y0+(h.y1-h.y0)*k;this.x=nx;this.y=ny;this.z=Math.sin(k*Math.PI)*h.h;if(k>=1){this.hop=null;this.z=0}}
+    const hopTo=(tx,ty,hh)=>{const s=spotNear(tx,ty,18);if(M.solid(s[0],s[1]))return;this.hop={x0:this.x,y0:this.y,x1:s[0],y1:s[1],t:0,dur:0.42,h:hh};this.flip=s[0]<this.x;sfx('flutter')};
+    switch(this.state){
+      case 'idle':this.look=0;this.t-=dt;if(this.t<=0&&!this.hop){this.t=mr(1.4,3);if(Math.hypot(this.x-this.hx,this.y-this.hy)>40)hopTo(this.hx,this.hy,6);else hopTo(this.hx+mr(-24,24),this.hy+mr(-14,14),5)}
+        if(see&&!this.hop){this.state='gaze';this.t=0;this.flip=dx<0;sfx('caw')}break;
+      /* it tips its head back to the moon: a column of moonlight comes down and the lenses fill up */
+      case 'gaze':this.t+=dt;this.look=Math.min(1,this.look+dt*4);this.moon=Math.min(1,this.t/0.9);this.ch=clamp((this.t-0.5)/1.3,0,1);
+        if(this.t>0.15&&this.t<0.2)sfx('moonglint');
+        if(this.t>=1.8){this.state='aim';this.t=0;this.look=0;this.flip=dx<0;sfx('mcharge')}break;
+      /* it turns to face her, lenses blazing, and the aim locks a moment before it fires */
+      case 'aim':this.t+=dt;this.moon=Math.max(0,this.moon-dt*3);this.ch=1;
+        if(this.t<0.55){const ox=this.x+(dx<0?-8:8),oy=this.y-18,ax=dog.x-ox,ay=dog.y-6-oy,L=Math.hypot(ax,ay)||1;this.aim=[ax/L,ay/L];this.flip=dx<0}
+        if(this.t>=0.85){this.fire();this.state='cool';this.t=mr(1.6,2.4)}break;
+      case 'cool':this.ch=Math.max(0,this.ch-dt*2);this.t-=dt;
+        if(this.t<=0&&!this.hop){if(dd<46){const L=dd||1;hopTo(this.x-dx/L*50,this.y-dy/L*50,9)}else hopTo(this.x+mr(-30,30),this.y+mr(-20,20),6);this.state=see?'wait':'idle';this.t=0.6}break;
+      case 'wait':this.t-=dt;if(this.t<=0&&!this.hop){this.state=see?'gaze':'idle';this.t=see?0:1}break;
+    }
+    if(dd<20&&this.state!=='gaze'&&this.state!=='aim'&&!this.hop&&!this.z){const L=dd||1;hopTo(this.x-dx/L*44,this.y-dy/L*44,10)}
+    if(this.beam&&this.beam.t<0.32&&!this.beam.hitDone){const b=this.beam,d=distSeg(dog.x,dog.y-6,b.x0,b.y0,b.x1,b.y1);if(d<6&&!dog.z){b.hitDone=true;hurtDog(1,b.dx,b.dy)}}}
+  fire(){const[ax,ay]=this.aim,x0=this.x+(ax<0?-8:8),y0=this.y-18;let L=MCROW_LEN;
+    this.beam={x0,y0,x1:x0+ax*L,y1:y0+ay*L,dx:ax,dy:ay,t:0,hitDone:false};sfx('laser');shake=Math.max(shake,0.18);
+    for(let i=0;i<14;i++){const k=Math.random()*Math.min(L,220);addPart({x:x0+ax*k,y:y0+ay*k+12,z:12,vx:mr(-20,20),vy:mr(-20,20),vz:mr(5,25),g:30,life:mr(0.3,0.6),max:0.6,col:i%2?'#e8f6ff':'#a8d8ff'})}
+    this.ch=0.6;this.moon=0}
+  hurt(d,dx,dy){if(this.dead||this.z>10)return;this.hp-=d;onEnemyHit(this);this.flash=0.2;hitstop=0.06;
+    /* a hit knocks it out of its charge */
+    if(this.state==='gaze'||this.state==='aim'){this.state='cool';this.t=1.2;this.ch=0;this.moon=0;sfx('caw')}
+    const s=spotNear(this.x+dx*26,this.y+dy*26,8);if(!M.solid(s[0],s[1]))this.hop={x0:this.x,y0:this.y,x1:s[0],y1:s[1],t:0,dur:0.3,h:6};
+    if(this.hp<=0){this.dead=true;this.deathT=0;this.hop=null;dog.happyIn=0.6;sfx('poof');
+      for(let i=0;i<16;i++)addPart({x:this.x+mr(-4,4),y:this.y,z:mr(2,10),vx:mr(-30,30),vy:mr(-14,14),vz:mr(5,30),g:-6,life:mr(0.6,1.2),max:1.2,col:['#1c1c28','#2e2e40','#4a4a66','#a8d8ff'][i%4],sz:i%3?1:2});
+      /* the sunglasses clatter to the ground */
+      addPart({x:this.x,y:this.y,z:10,vx:mr(-10,10),vy:2,vz:40,g:160,life:1.4,max:1.4,col:'#101018',sz:3})}}
+  shadow(g){if(!this.dead)ell(g,this.x-camX,this.y-camY,Math.max(3,5-Math.round(this.z*0.1)),1,'rgba(6,8,20,0.35)')}
+  draw(g){if(this.dead)return;const X=Math.round(this.x-camX),Y=Math.round(this.y-camY-this.z),air=this.z>1,lk=this.look>0.5,ch=this.ch;
+    const B1='#24243a',B2='#34344e',B3='#5e5e82',B0='#16161f',BK='#d0a040',BD='#9a6e20',FR='#8a8ab0',LG=ch>0.05?(ch>0.7?'#e8f6ff':ch>0.35?'#9cc8f0':'#4a6a9a'):'#101018',RIM='#06060a',W='#ffffff';
+    const wf=Math.floor(this.a*16)%2;
+    sprite(g,X,Y,this.flip,'#06060c',(R,E)=>{
+      /* legs */
+      if(!air){R(-3,-3,1,3,BK);R(1,-3,1,3,BK);R(-4,0,3,1,BK);R(0,0,3,1,BK)}
+      /* tail and body */
+      R(-14,-11,5,3,B1);R(-16,-10,3,3,B1);R(-15,-11,4,1,B3);
+      E(-2,-9,8,6,B1);E(-2,-10,7,5,B2);R(-7,-14,8,1,B3);R(-6,-4,8,1,B0);
+      /* wing */
+      if(air){if(wf){E(-3,-17,6,4,B2);R(-8,-20,9,1,B3);R(-9,-19,2,1,B1)}else{E(-3,-3,6,3,B2);R(-8,-1,9,1,B1)}}
+      else{E(-3,-9,6,3,B1);R(-9,-9,6,1,B0);R(-10,-8,3,1,B3);R(-6,-11,5,1,B3)}
+      /* head: tipped back to the sky while it gathers moonlight */
+      const hx=lk?4:5,hy=lk?-19:-17;
+      E(hx,hy,5,5,B1);E(hx,hy-1,4,4,B2);R(hx-2,hy-5,4,1,B3);
+      if(lk){R(hx+1,hy-10,3,5,BK);R(hx+2,hy-11,1,1,'#f0d070');R(hx+3,hy-9,1,4,BD)}else{R(hx+5,hy+1,6,2,BK);R(hx+5,hy+2,5,1,BD);R(hx+10,hy+2,1,1,BD)}
+      /* the huge sunglasses */
+      if(lk){R(hx-5,hy-7,14,1,FR);R(hx-4,hy-6,6,4,RIM);R(hx+3,hy-6,6,4,RIM);R(hx-3,hy-6,4,3,LG);R(hx+4,hy-6,4,3,LG);R(hx-3,hy-6,1,1,W);R(hx+4,hy-6,1,1,W)}
+      else{R(hx-5,hy-3,15,1,FR);R(hx-4,hy-2,6,5,RIM);R(hx+3,hy-2,7,5,RIM);R(hx+2,hy-1,1,1,RIM);R(hx-6,hy-2,2,1,FR);
+        R(hx-3,hy-2,4,4,LG);R(hx+4,hy-2,5,4,LG);R(hx-3,hy-2,1,1,ch>0.05?W:'#7a7a9a');R(hx+4,hy-2,1,1,ch>0.05?W:'#7a7a9a');R(hx-2,hy-1,1,1,ch>0.05?W:'#3a3a52');R(hx+5,hy-1,1,1,ch>0.05?W:'#3a3a52')}
+    },this.flash>0?'#ffffff':null)}
+  /* light effects, drawn over the night tint */
+  glow(g,T){if(this.dead)return;const X=Math.round(this.x-camX),Y=Math.round(this.y-camY-this.z);g.globalCompositeOperation='lighter';
+    if(this.moon>0){const a=this.moon,cx=X+(this.flip?-6:6),top=0,bot=Y-28;const gr=g.createLinearGradient(0,top,0,bot);gr.addColorStop(0,`rgba(190,220,255,0)`);gr.addColorStop(1,`rgba(190,220,255,${0.4*a})`);
+      g.fillStyle=gr;g.fillRect(cx-3,top,7,bot-top);g.fillStyle=`rgba(235,245,255,${0.5*a})`;g.fillRect(cx,top,1,bot-top);
+      if(Math.random()<0.5*a)addPart({x:this.x+(this.flip?-6:6)+mr(-3,3),y:this.y-30-mr(0,60),z:0,vx:0,vy:mr(30,60),vz:0,g:0,life:0.3,max:0.3,col:'#dff0ff'})}
+    if(this.ch>0.05){const ex=X+(this.flip?-8:8),ey=Y-(this.look>0.5?24:18),r=2+this.ch*5+Math.sin(T*30)*0.8;const e=g.createRadialGradient(ex,ey,0,ex,ey,r);
+      e.addColorStop(0,`rgba(230,245,255,${0.8*this.ch})`);e.addColorStop(1,'rgba(160,210,255,0)');g.fillStyle=e;g.fillRect(ex-r,ey-r,r*2,r*2)}
+    /* the aim locks: a faint flickering sight line */
+    if(this.state==='aim'&&this.t>0.5&&Math.floor(this.t*24)%2){const[ax,ay]=this.aim,x0=X+(ax<0?-8:8),y0=Y-18;g.fillStyle='rgba(200,230,255,0.35)';
+      for(let k=6;k<MCROW_LEN;k+=3)g.fillRect(Math.round(x0+ax*k),Math.round(y0+ay*k),1,1)}
+    const b=this.beam;if(b){const k=b.t,a=k<0.2?1:clamp(1-(k-0.2)/0.3,0,1),x0=b.x0-camX,y0=b.y0-camY,x1=b.x1-camX,y1=b.y1-camY;g.lineCap='round';
+      for(const[w,c]of[[9,`rgba(110,170,255,${0.25*a})`],[5,`rgba(170,215,255,${0.55*a})`],[2,`rgba(255,255,255,${a})`]]){g.strokeStyle=c;g.lineWidth=w*(k<0.3?1:Math.max(0.3,1-(k-0.3)*3));g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()}
+      const f=g.createRadialGradient(x0,y0,0,x0,y0,10);f.addColorStop(0,`rgba(255,255,255,${a})`);f.addColorStop(1,'rgba(170,215,255,0)');g.fillStyle=f;g.fillRect(x0-10,y0-10,20,20)}
+    g.globalCompositeOperation='source-over'}}
+
+/* ---- farmhouses: old, cosy, lamps lit in the windows ---- */
+function makeFarmhouse(v){const W=64,H=60,c=mk(W,H),g=c.getContext('2d');const P=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+  const RF=[['#7a3028','#9a4232','#5a2018','#b8583e'],['#4a5468','#5e6a80','#363e4e','#76829a'],['#6a5430','#86703e','#4e3c20','#a48c54']][v%3];
+  const WL=[['#d8c8a4','#bcaa84','#a08c68'],['#c8b8a0','#ac9c84','#8e7e68'],['#e0d0b0','#c4b490','#a89874']][v%3];
+  /* front wall of planks */
+  P(8,28,48,26,WL[0]);for(let y=30;y<54;y+=4)P(8,y,48,1,WL[1]);for(let x=8;x<56;x+=7)P(x,28,1,26,WL[2]);P(8,52,48,2,WL[2]);
+  /* door and windows (the window glass is filled with warm light later, over the night tint) */
+  P(28,38,9,16,'#5a3a22');P(29,39,7,15,'#6e4a2c');P(34,46,1,1,'#e0c060');P(27,37,11,1,'#3a2414');
+  for(const wx of[13,43]){P(wx-1,33,10,10,'#3a2414');P(wx,34,8,8,'#2a1e2a');P(wx+3,34,1,8,'#3a2414');P(wx,37,8,1,'#3a2414');P(wx-2,43,12,2,'#7a5a38')}
+  /* roof: a deep pitched roof overhanging the front */
+  for(let y=0;y<26;y++){const inset=Math.round((26-y)*0.55),x0=2+inset,x1=W-2-inset;P(x0,y+4,x1-x0,1,RF[(Math.floor(y/3))%2?0:1]);if(y%3===2)P(x0,y+4,x1-x0,1,RF[2])}
+  P(2,29,W-4,2,RF[2]);P(2,28,W-4,1,RF[3]);for(let x=4;x<W-4;x+=5)P(x,29,1,2,RF[0]);
+  P(17,4,30,1,RF[3]);
+  /* chimney */
+  P(44,0,7,12,'#6a6060');P(44,0,7,1,'#8a8080');P(45,2,5,1,'#4a4242');P(45,6,5,1,'#4a4242');
+  /* outline */
+  const im=g.getImageData(0,0,W,H),D=im.data,src=new Uint8Array(W*H);for(let i=0;i<W*H;i++)src[i]=D[i*4+3]>0?1:0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(src[i])continue;if((x>0&&src[i-1])||(x<W-1&&src[i+1])||(y>0&&src[i-W])||(y<H-1&&src[i+W])){D[i*4]=14;D[i*4+1]=10;D[i*4+2]=16;D[i*4+3]=255}}
+  g.putImageData(im,0,0);return{img:c,W,H,by:H-4,wins:[[13,34],[43,34]],chim:[47,0]}}
+
+WORLD_W=1120;WORLD_H=600;
+const MM=newMap('meadows');MAPS.meadows=MM;useMap(MM);MM.name='Meadows of Memory';MM.noLeaves=true;MM.wind=0.03;
+const MM_W=1120,MM_H=600,MM_PY=300;
+/* islands of meadow (x, y, rx, ry) */
+const MMI=[[1010,300,120,96],[730,200,118,84],[710,470,104,72],[410,320,150,112],[140,260,104,124]];
+const MMP=[[[MM_W+14,MM_PY],[1010,302],[900,290],[800,236],[720,214],[612,262],[520,312],[410,320],[292,302],[196,272],[130,258],[40,250]],
+  [[900,290],[826,380],[722,452],[620,428],[520,372],[470,346]]];
+MM.paths=MMP;
+function mmIsle(x,y){for(const[cx,cy,rx,ry]of MMI){const n=(vnoise(x,y,22)-0.5)*0.5+(vnoise(x+70,y,7)-0.5)*0.12;if(((x-cx)/rx)**2+((y-cy)/ry)**2<1+n)return true}return false}
+/* the crystal floors: broad walkways along the paths, plus a crystal plaza between the islands */
+function mmCrys(x,y){if(pathDist(x,y,MMP)<17+(vnoise(x,y,12)-0.5)*6)return true;return((x-575)/62)**2+((y-330)/44)**2<1}
+const MMG=new Uint8Array(MM_W*MM_H);for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++)MMG[y*MM_W+x]=mmIsle(x,y)?1:mmCrys(x,y)?2:0;
+const mmG=(x,y)=>{x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||y>=MM_H)return 0;if(x>=MM_W)return Math.abs(y-MM_PY)<30?1:0;return MMG[y*MM_W+x]};
+MM.solid=(x,y)=>!mmG(x,y)||!mmG(x-4,y)||!mmG(x+4,y)||!mmG(x,y-3);
+MM.level=()=>0;MM.spawn=[MM_W-24,MM_PY];
+MM.surface=(x,y)=>mmG(x,y)===2?'stone':pathDist(x,y,MMP)<8?'dirt':'grass';
+MM.exits=[{test:d=>d.x>=MM_W-8&&Math.abs(d.y-MM_PY)<26,to:'ridge',at:[RG_WEND+14,rgPY(RG_WEND+14)],face:'right',push:null}];
+/* farmhouses, trees, bushes, hay */
+const MM_HOUSES=[],MM_CROW=[400,340];
+{const okP=(x,y,m)=>mmG(x,y)===1&&mmG(x-m,y)===1&&mmG(x+m,y)===1&&mmG(x,y-m*0.6)===1&&mmG(x,y+4)===1&&pathDist(x,y,MMP)>20;
+ [[760,170,0],[690,505,1],[440,262,2],[150,214,0]].forEach(([x,y,v])=>{const art=makeFarmhouse(v),h={x,y,...art};rocks.push(h);MM_HOUSES.push(h);
+   for(let dx=-24;dx<=24;dx+=8)for(const dy of[-4,-14])colliders.push({x:x+dx,y:y+dy,r:6})});
+ for(let i=0,n=0;i<900&&n<10;i++){const x=rr(20,MM_W-20),y=rr(40,MM_H-10);if(!okP(x,y,16)||hitsCollider(x,y,30)||Math.hypot(x-MM_CROW[0],y-MM_CROW[1])<110)continue;
+   if(MM_HOUSES.some(h=>Math.abs(h.x-x)<46&&y<h.y+12&&y>h.y-60))continue;addTree(x,y,rnd()<0.4);n++}
+ for(let i=0,n=0;i<900&&n<16;i++){const x=rr(20,MM_W-20),y=rr(40,MM_H-10);if(!okP(x,y,10)||hitsCollider(x,y,16))continue;const r=ri(7,10);const art=makeBush(r,rnd()<0.3);const b={x:Math.round(x),y:Math.round(y),r,...art};bushes.push(b);colliders.push({x:b.x,y:b.y-3,r:r-1});n++}
+ /* round hay bales near the farmhouses */
+ const hay=()=>{const c=mk(16,14),g=c.getContext('2d');ell(g,8,8,7,5,'#2a1e0e');ell(g,8,7,6,5,'#b8923e');ell(g,7,6,4,3,'#d8b45a');g.fillStyle='#8a6a2a';g.fillRect(3,7,10,1);g.fillRect(4,9,8,1);return{img:c,W:16,H:14,by:12}};
+ for(const h of MM_HOUSES)for(let k=0;k<2;k++){const x=h.x+(k?38:-38)+ri(-4,4),y=h.y+ri(-6,6);if(mmG(x,y)!==1||hitsCollider(x,y,8))continue;rocks.push({x,y,...hay()});colliders.push({x,y:y-2,r:6})}}
+(function genMeadows(){const gc=MM.ground.getContext('2d'),img=gc.createImageData(MM_W,MM_H),D=img.data;
+  const GR=[[34,66,34],[41,80,39],[50,94,45],[62,108,52],[78,126,60],[96,142,66]],DIRT=[[92,70,46],[106,82,54],[124,97,64],[142,113,76]],CRY=[[150,206,240],[156,226,214],[186,190,246]];
+  for(let y=0;y<MM_H;y++)for(let x=0;x<MM_W;x++){const i=(y*MM_W+x)*4,g=MMG[y*MM_W+x];let c,a=255;
+    if(g===1){const n=vnoise(x,y,26)*0.6+vnoise(x+300,y+90,7)*0.4;c=GR[clamp(Math.floor(n*3.4+0.6+(hash(x,y)-0.5)*0.9),0,5)];
+      const pd=pathDist(x,y,MMP)+(vnoise(x,y,9)-0.5)*7;if(pd<8.5)c=DIRT[clamp(Math.floor(vnoise(x+50,y,5)*2.2+(hash(x+7,y)-0.5)*1.3+(pd<5?0.8:0)),0,3)];else if(pd<10.5&&hash(x,y+3)<0.5)c=[80,86,46];
+      /* the island's edge: a bright lip on top, a short earthen face hanging below */
+      let up=0,dn=0;for(let k=1;k<=4;k++){if(!dn&&(y+k>=MM_H||MMG[(y+k)*MM_W+x]!==1))dn=k;if(!up&&(y-k<0||MMG[(y-k)*MM_W+x]!==1))up=k}
+      if(up===1)c=[30,34,26];else if(up===2)c=[150,186,96];else if(up===3)c=[118,160,78];
+      if(dn===1)c=[30,34,26];else if(dn===2)c=[104,148,70]}
+    else if(g===2){/* clear crystal panels: the night sky shows through */
+      let e=0;for(const[ox,oy]of[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]]){const xx=x+ox,yy=y+oy;if(xx<0||yy<0||xx>=MM_W||yy>=MM_H||MMG[yy*MM_W+xx]===0){e=Math.abs(ox)+Math.abs(oy);break}}
+      const row=Math.floor(y/10),u=((x+row*11)%22+22)%22,v=((y%10)+10)%10,pid=hash(Math.floor((x+row*11)/22),row),pc=CRY[Math.floor(pid*3)];
+      if(e===1){c=[226,248,255];a=240}else if(e===2){c=[200,236,255];a=200}else if(u<1||v<1){c=[206,238,255];a=215}else if(((u-v*1.6)%22+22)%22<2.2){c=[244,252,255];a=150}else{c=pc;a=110+Math.round(pid*30)}}
+    else{/* under an island: its earthen face, then open sky */
+      let d=0;for(let k=1;k<=9;k++)if(y-k>=0&&MMG[(y-k)*MM_W+x]===1){d=k;break}
+      if(d){const n2=hash(x,y*3)*14,k3=d/9;c=[Math.round(78-k3*36+n2),Math.round(70-k3*32+n2),Math.round(74-k3*28+n2)];if(d>=8)c=[24,22,30];if(((x+Math.floor(y/3))%7)===0)c=c.map(q=>q-14)}else a=0}
+    if(a===0){D[i+3]=0;continue}D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=a}
+  gc.putImageData(img,0,0);
+  const P=(x,y,c)=>{gc.fillStyle=c;gc.fillRect(x,y,1,1)},open=(x,y)=>mmG(x,y)===1&&mmG(x,y+4)===1&&mmG(x,y-4)===1&&pathDist(x,y,MMP)>11;
+  for(let i=0;i<3000;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y+1,'#264a24');P(x+2,y+1,'#264a24');P(x+1,y,'#6aa452');P(x+1,y+1,'#4e8a40')}
+  const fl=['#f4f0e8','#f2d24a','#b58ad8','#ec86a4','#9ec8f0'];for(let i=0;i<500;i++){const x=ri(0,MM_W),y=ri(0,MM_H);if(!open(x,y))continue;P(x,y,fl[ri(0,4)]);P(x,y+1,'#2f6a2a')}
+  /* fences along some of the island edges near the houses */
+  for(const h of MM_HOUSES){for(let x=h.x-48;x<=h.x+48;x+=2){const y=h.y+16;if(!open(x,y)||Math.abs(x-h.x)<12)continue;P(x,y-4,'#8a6a44');P(x,y-2,'#8a6a44');if(x%8===0){gc.fillStyle='#5a4028';gc.fillRect(x,y-6,1,7)}}}
+  const sh=gc.getImageData(0,0,MM_W,MM_H),S=sh.data;const shade=(cx,cy,rx,ry,f)=>{for(let y=Math.floor(cy-ry);y<=cy+ry;y++){if(y<0||y>=MM_H)continue;for(let x=Math.floor(cx-rx);x<=cx+rx;x++){if(x<0||x>=MM_W)continue;const a=(x-cx)/rx,b=(y-cy)/ry;if(a*a+b*b>=1)continue;const i=(y*MM_W+x)*4;if(S[i+3]<255)continue;S[i]*=f;S[i+1]*=f;S[i+2]*=f*1.05}}};
+  for(const t of trees)shade(t.x+7,t.y-5,t.r+4,t.r*0.78,0.62);for(const b of bushes)shade(b.x+2,b.y-1,b.r+2,b.r*0.45,0.66);for(const h of MM_HOUSES)shade(h.x+4,h.y-2,34,7,0.6);
+  gc.putImageData(sh,0,0)})();
+/* the sky below and around the islands */
+const MM_STARS=Array.from({length:260},(_,i)=>({x:hash(i,41),y:hash(i,42),b:hash(i,43),p:hash(i,44)*6}));
+MM.back=(g,T)=>{const gr=g.createLinearGradient(0,0,0,VH);gr.addColorStop(0,'#0c1030');gr.addColorStop(1,'#1c1a44');g.fillStyle=gr;g.fillRect(0,0,VW,VH);
+  for(const s of MM_STARS){const x=Math.round(((s.x*1400-camX*0.4)%1400+1400)%1400),y=Math.round(((s.y*900-camY*0.4)%900+900)%900);if(x>=VW||y>=VH)continue;
+    const a=0.35+0.45*s.b*(0.6+0.4*Math.sin(T*2+s.p));g.fillStyle=`rgba(235,240,255,${a})`;g.fillRect(x,y,1,1);if(s.b>0.92){g.fillStyle=`rgba(235,240,255,${a*0.4})`;g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)}}
+  /* a faint drift of aurora far below */
+  g.globalCompositeOperation='lighter';for(let k=0;k<2;k++){const y0=Math.round(VH*(0.3+k*0.35)-camY*0.15);const gl=g.createLinearGradient(0,y0-30,0,y0+30);const c=k?'170,140,255':'120,255,220';
+    gl.addColorStop(0,`rgba(${c},0)`);gl.addColorStop(0.5,`rgba(${c},${0.06+0.03*Math.sin(T*0.5+k)})`);gl.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gl;g.fillRect(0,y0-30,VW,60)}
+  g.globalCompositeOperation='source-over'};
+/* night falls over everything; the windows, Porridge's glow, fireflies and the crow's light show through it */
+const MM_FF=Array.from({length:60},(_,i)=>({x:hash(i,51)*MM_W,y:hash(i,52)*MM_H,s:0.5+hash(i,53),p:hash(i,54)*6}));
+MM.post=(g,T,DX,DY)=>{g.globalCompositeOperation='multiply';g.fillStyle='rgb(118,128,180)';g.fillRect(0,0,VW,VH);
+  g.globalCompositeOperation='lighter';
+  const X=DX,Y=DY-8,gl=g.createRadialGradient(X,Y,0,X,Y,46);gl.addColorStop(0,'rgba(235,245,255,0.2)');gl.addColorStop(1,'rgba(235,245,255,0)');g.fillStyle=gl;g.fillRect(X-46,Y-46,92,92);
+  for(const h of MM_HOUSES){const x0=h.x-(h.W>>1)-camX,y0=h.y-h.by-camY;if(x0>VW+20||x0<-90)continue;
+    for(const[wx,wy]of h.wins){const fl=0.85+0.15*Math.sin(T*3+wx);g.fillStyle=`rgba(255,196,96,${0.9*fl})`;g.fillRect(x0+wx,y0+wy,8,8);g.fillStyle='rgba(60,30,10,0.9)';g.fillRect(x0+wx+3,y0+wy,1,8);g.fillRect(x0+wx,y0+wy+3,8,1);
+      const r=g.createRadialGradient(x0+wx+4,y0+wy+4,0,x0+wx+4,y0+wy+4,22);r.addColorStop(0,`rgba(255,170,80,${0.22*fl})`);r.addColorStop(1,'rgba(255,170,80,0)');g.fillStyle=r;g.fillRect(x0+wx-18,y0+wy-18,44,44)}}
+  for(const f of MM_FF){const fx=Math.round(f.x+Math.sin(T*f.s+f.p)*12-camX),fy=Math.round(f.y+Math.cos(T*f.s*0.7+f.p)*8-camY);if(fx<-4||fx>VW+4||fy<-4||fy>VH+4)continue;
+    const a=0.5+0.5*Math.sin(T*3+f.p);g.fillStyle=`rgba(220,255,170,${a})`;g.fillRect(fx,fy,1,1);g.fillStyle=`rgba(220,255,170,${a*0.3})`;g.fillRect(fx-1,fy,3,1);g.fillRect(fx,fy-1,1,3)}
+  g.globalCompositeOperation='source-over';
+  for(const e of enemies)if(e.glow)e.glow(g,T)};
+/* chimney smoke */
+MM.update=dt=>{for(const h of MM_HOUSES)if(Math.random()<dt*3)addPart({x:h.x-(h.W>>1)+h.chim[0],y:h.y,z:h.by+2,vx:mr(2,8),vy:0,vz:mr(6,12),g:-2,life:mr(1.4,2.4),max:2.4,col:['#8a8aa0','#6e6e86'][ri(0,1)],sz:2})};
+/* one Moon Crow in the central meadow */
+MM.enemies.push(new MoonCrow(...MM_CROW));
+/* Sundown Ridge's west end now leads on into the meadows */
+RG.exits.push({test:d=>d.x<=36&&Math.abs(d.y-rgPY(d.x))<30,to:'meadows',at:[MM_W-24,MM_PY],face:'left',push:null});
 WORLD_W=768;WORLD_H=560;
 
 /* ============ DEBUG ROOM (temporary: set DEBUG=false or delete this block for release) ============ */
@@ -5137,6 +5326,8 @@ const PADS=[
   {label:'Wild Cliffs',col:'#6aa452',act:warp('wild',[340,1220],'left')},
   {label:'Wild Cliffs top',col:'#6aa452',act:warp('wild',[220,330],'up')},
   {label:'Sundown Ridge',col:'#e8a04a',act:warp('ridge',[RG_W-40,RG_PY],'left')},
+  {label:'Meadows of Memory',col:'#7a8ad8',act:warp('meadows',[MM_W-24,MM_PY],'left')},
+  {label:'Moon Crow',col:'#3a3a5a',act:warp('meadows',[520,330],'left')},
   {label:'Wild Spirit',col:'#6aa452',act:()=>{RG.beatDone=true;RG.spiritMet=false;RG.journey=false;WS.on=false;WS.ap=0;WS.burst=null;WS.excl=0;WS_BIRDS.length=0;warp('ridge',[RG_XE+40,RG_PY],'left')()}},
   {label:'Title screen',col:'#f2d24a',act:()=>{if(hasSave())openTitle();else showBanner('No save yet')}},
   {label:'Clear save',col:'#f2d24a',act:()=>{clearSave();showBanner('Save cleared')}},
@@ -5284,7 +5475,7 @@ const MUSIC={
   sundown:{src:'music/sundown.mp3',vol:0.32,loopStart:null,loopEnd:null}, /* fades in from the sunset on Sundown Ridge */
   journey:{src:'music/journey.mp3',vol:0.3,loopStart:null,loopEnd:null}   /* from the moment the Wild Spirit scatters into birds */
 };
-const MAP_MUSIC={forest:'meadow',river:'meadow',cliff:'meadow',bluffs:'meadow',crag:'meadow',oak:'meadow',wild:'meadow',ridge:'meadow',
+const MAP_MUSIC={forest:'meadow',river:'meadow',cliff:'meadow',bluffs:'meadow',crag:'meadow',oak:'meadow',wild:'meadow',ridge:'meadow',meadows:'journey',
   cave:'cave',cave2:'cave',climb:'cave',frost:'winter',hearth:'winter',ice:'winter',den:'winter',rivers:'winter',outcrop:'winter',arena:'winter'};
 function musicTargets(){const w={};if(title){w.meadow=0.7;return w}if(!M)return w;
   if(M===RG&&RG.journey){w.journey=1;return w}
